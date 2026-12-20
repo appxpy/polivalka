@@ -2,5 +2,5 @@
 #define CONNECTED_CHANNELS 1
 #define WIFI_SSID ""
 #define WIFI_PASS ""
-#define API_ORIGIN "https://polivalka.example.org"
+#define DEVICE_HOST "tg.appxpy.com"
 #define DEVICE_TOKEN ""

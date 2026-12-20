@@ -2,9 +2,12 @@
 #include <Adafruit_PWMServoDriver.h>
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#include <HTTPClient.h>
+#include <ArduinoHttpClient.h>
+static_assert(WS_TX_BUFFER_SIZE >= 12288, "Build ArduinoHttpClient with -DWS_TX_BUFFER_SIZE=12288");
 #include <Preferences.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
+#include <ping/ping_sock.h>
 #include <WiFiClientSecure.h>
 #include <Wire.h>
 #include <time.h>
@@ -333,13 +336,74 @@ bool applyCommand(JsonObjectConst cmd) {
   }
   return false;
 }
-WiFiClientSecure tls;
+// ArduinoHttpClient writes each WebSocket header byte separately. Coalesce
+// the header, mask and payload into a single TLS write for the small frames.
+class FrameClient : public WiFiClientSecure {
+  uint8_t buffer[1536];
+  size_t used = 0;
+  bool batching = false;
+ public:
+  void beginFrame() { used = 0; batching = true; }
+  bool flushFrame() {
+    batching = false;
+    return !used || WiFiClientSecure::write(buffer, used) == used;
+  }
+  size_t write(uint8_t b) override { return write(&b, 1); }
+  size_t write(const uint8_t* data, size_t len) override {
+    if (batching) {
+      if (len <= sizeof(buffer) - used) {
+        memcpy(buffer + used, data, len);
+        used += len;
+        return len;
+      }
+      if (!flushFrame()) return 0;
+    }
+    return WiFiClientSecure::write(data, len);
+  }
+};
+FrameClient tls;
+WebSocketClient socketClient(tls, DEVICE_HOST, 443);
+bool exchangeFrame(const String& data, String& reply) {
+  if (data.length() > WS_TX_BUFFER_SIZE || socketClient.beginMessage(TYPE_TEXT)) return false;
+  const auto written = socketClient.print(data);
+  tls.beginFrame();
+  const int status = socketClient.endMessage();
+  if (!tls.flushFrame() || status || written != data.length()) return false;
+  const auto start = millis();
+  int n = 0;
+  while (tls.connected() && millis() - start < 3000) {
+    if (!n) {
+      n = socketClient.parseMessage();
+      if (n && (n > 2048 || socketClient.messageType() != TYPE_TEXT || !socketClient.isFinal())) return false;
+    }
+    while (n && tls.available() && socketClient.available()) {
+      int byteRead = socketClient.read();
+      if (byteRead < 0) return false;
+      reply += char(byteRead);
+    }
+    if (n && !socketClient.available()) return reply.length() == n;
+    delay(5);
+  }
+  return false;
+}
+bool openSocket() {
+  socketClient.stop();
+  socketClient.setHttpResponseTimeout(4000);
+  if (!tls.connect(DEVICE_HOST, 443, 4000)) return false;
+  tls.setNoDelay(true);
+  if (socketClient.begin("/polivalka/device") != 0) return false;
+  String ready;
+  return exchangeFrame(DEVICE_TOKEN, ready) && ready == "ready";
+}
 LinkRecovery recovery;
 void startStation() {
   WiFi.mode(WIFI_STA);
+  if (esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW20) != ESP_OK)
+    Serial.println("WiFi bandwidth unchanged");
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+  if (!WiFi.setTxPower(WIFI_POWER_13dBm)) Serial.println("WiFi TX power unchanged");
 }
 void setup() {
   Serial.begin(115200);
@@ -377,8 +441,38 @@ void setup() {
   tls.useBuiltinCACertBundle();
   tls.setHandshakeTimeout(8);
 }
+// A bounded local probe after boot distinguishes LAN loss from upstream stalls.
+void checkGateway() {
+  static bool started = false;
+  if (started) return;
+  started = true;
+  esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
+  config.count = 120;
+  config.timeout_ms = 750;
+  const auto gateway = WiFi.gatewayIP();
+  if (!ipaddr_aton(gateway.toString().c_str(), &config.target_addr)) return;
+  esp_ping_callbacks_t hooks = {};
+  hooks.on_ping_success = [](esp_ping_handle_t session, void*) {
+    uint32_t ms = 0, count = 0;
+    esp_ping_get_profile(session, ESP_PING_PROF_TIMEGAP, &ms, sizeof(ms));
+    esp_ping_get_profile(session, ESP_PING_PROF_REQUEST, &count, sizeof(count));
+    if (ms > 100 || count % 15 == 1)
+      Serial.printf("Gateway %u ms ch=%d RSSI=%d\n", unsigned(ms), int(WiFi.channel()), int(WiFi.RSSI()));
+  };
+  hooks.on_ping_timeout = [](esp_ping_handle_t, void*) { Serial.println("Gateway timeout"); };
+  hooks.on_ping_end = [](esp_ping_handle_t session, void*) {
+    uint32_t received=0;
+    esp_ping_get_profile(session, ESP_PING_PROF_REPLY, &received, sizeof(received));
+    Serial.printf("Gateway replies %u/120\n", unsigned(received));
+    esp_ping_delete_session(session);
+  };
+  esp_ping_handle_t session = nullptr;
+  if (esp_ping_new_session(&config, &hooks, &session) == ESP_OK &&
+      esp_ping_start(session) != ESP_OK) esp_ping_delete_session(session);
+}
 void loop() {
   const bool connected = WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0);
+  if (connected) checkGateway();
   const auto action = recovery.check(connected, millis());
   if (action != LinkRecovery::Wait && strlen(WIFI_SSID)) {
     tls.stop();
@@ -393,7 +487,7 @@ void loop() {
       WiFi.reconnect();
     }
   }
-  if (!connected || time(nullptr) < 1704067200 || strncmp(API_ORIGIN, "https://", 8) ||
+  if (!connected || time(nullptr) < 1704067200 || !strlen(DEVICE_HOST) ||
       strlen(DEVICE_TOKEN) < 32) {
     static uint32_t lastLog = 0;
     if (millis() - lastLog > 5000) {
@@ -417,47 +511,40 @@ void loop() {
   }
   String data;
   serializeJson(packet, data);
-  // Keep the TLS connection between snapshots. A local destructor closes it.
-  static HTTPClient http;
-  http.setReuse(true);
-  http.setTimeout(2400);
-  http.setConnectTimeout(4000);
-  if (!http.begin(tls, String(API_ORIGIN) + "/api/sync")) {
-    delay(2000);
-    return;
-  }
-  http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
-  http.addHeader("Content-Type", "application/json");
-  const auto sent = millis();
-  // Let HTTPClient parse origins with an explicit port or path.
-  static const String host = String(API_ORIGIN).substring(8);
-  if (!tls.connected() && host.indexOf(':') < 0 && host.indexOf('/') < 0 &&
-      !tls.connect(host.c_str(), 443, 4000)) {
-    Serial.printf("TLS failed after %lu ms RSSI=%d\n", millis()-sent, int(WiFi.RSSI()));
-    http.end();
-    tls.stop();
+  static unsigned failures = 0;
+  static uint32_t lastRejoin = 0;
+  if (failures >= 3 && uint32_t(millis() - lastRejoin) > 60000) {
+    failures = 0;
+    lastRejoin = millis();
+    socketClient.stop();
+    Serial.println("WiFi rejoin after repeated WSS failures");
+    WiFi.disconnect(false, false, 500);
+    WiFi.reconnect();
     delay(500);
     return;
   }
-  const auto tlsMs = millis()-sent;
-  int code = http.POST(data);
-  uint32_t headersMs = millis() - sent;
-  JsonDocument reply;
-  bool success = code == 200 && !deserializeJson(reply, http.getString());
-  const uint32_t elapsed = millis() - sent;
-  static int previous = 0;
-  if (!success || code != previous || elapsed > 1000)
-    Serial.printf("Web sync: HTTP=%d valid=%d tls=%lu headers=%lu total=%lu ms RSSI=%d\n", code, success, tlsMs, (unsigned long)(headersMs-tlsMs), (unsigned long)elapsed, int(WiFi.RSSI()));
-  previous = success ? code : 0;
-  http.end();
-  // The installation's uplink stalls after several exchanges on one socket.
-  // Rotate between requests without replaying any command or acknowledgement.
-  static unsigned exchanges = 0;
-  const bool rotate = success && ++exchanges >= 5;
-  if (!success || rotate) {
-    tls.stop();
-    exchanges = 0;
+  if (!tls.connected()) {
+    if (!openSocket()) {
+      ++failures;
+      Serial.printf("WSS connect failed RSSI=%d\n", int(WiFi.RSSI()));
+      socketClient.stop();
+      delay(1000);
+      return;
+    }
+    Serial.println("WSS connected");
   }
+  const auto sent = millis();
+  String body;
+  JsonDocument reply;
+  const bool parsed = exchangeFrame(data, body) && !deserializeJson(reply, body);
+  JsonVariantConst command = reply.as<JsonObjectConst>()["command"];
+  const bool success = parsed && !command.isUnbound() && (command.isNull() || command.is<JsonObjectConst>());
+  failures = success ? 0 : failures + 1;
+  const uint32_t elapsed = millis() - sent;
+  static unsigned exchanges = 0;
+  if (!success || elapsed > 500 || exchanges++ % 15 == 0)
+    Serial.printf("WSS valid=%d total=%lu ms RSSI=%d\n", success, (unsigned long)elapsed, int(WiFi.RSSI()));
+  if (!success) socketClient.stop();
   bool fast = false;
   if (success) {
     Guard g;
@@ -482,5 +569,5 @@ void loop() {
     }
     fast = engine->phase() != Phase::Idle || resultId.length();
   }
-  delay(!success ? 500 : rotate ? 30 : fast ? 400 : 1700);
+  delay(!success ? 500 : fast ? 200 : 850);
 }

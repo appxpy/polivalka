@@ -5,7 +5,7 @@
 #define WATERING_DRY_RUN 1
 #define WIFI_SSID ""
 #define WIFI_PASS ""
-#define API_ORIGIN ""
+#define DEVICE_HOST "tg.appxpy.com"
 #define DEVICE_TOKEN ""
 #endif
 #ifndef WATERING_DRY_RUN

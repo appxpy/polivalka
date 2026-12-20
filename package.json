@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "local": "wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "bundle:ru": "esbuild server/api.mjs --platform=node --bundle --outfile=build/api.cjs --external:pg-native"
   },
   "repository": {
     "type": "git",
@@ -26,9 +27,11 @@
     "gsap": "3.15.1",
     "jose": "6.3.1",
     "lucide-react": "1.94.0",
+    "pg": "8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0",
+    "ws": "8.23.4",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -37,6 +40,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
+    "esbuild": "0.28.2",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
     "tsx": "4.23.16",

@@ -1,4 +1,4 @@
-import {authorize} from "./auth";
+import { authorize } from "./auth";
 import {
   commandError,
   commandSchema,
@@ -12,6 +12,7 @@ import { initial } from "../shared/initial";
 import { z } from "zod";
 interface Env {
   DB: D1Database;
+  PANEL_KEY?: string;
   JWT_SECRET: string;
   OWNER_TOKEN: string;
   DEVICE_TOKEN: string;
@@ -31,6 +32,44 @@ export default {
     const device = route === "/api/sync";
     const response = await authorize(req, env);
     if (response) return response;
+    // Production uses a single command queue. Never retry writes or fall
+    // back to D1 when the controller service is unreachable.
+    if (env.PANEL_KEY !== undefined) {
+      if (device) return fail("Используй WebSocket", 410);
+      const read = route === "/api/state" && req.method === "GET";
+      const write = route === "/api/commands" && req.method === "POST";
+      if (!read && !write) return fail("Нет такого метода", 404);
+      if (env.PANEL_KEY.length < 32) return fail("Ошибка конфигурации", 503);
+      if (
+        write &&
+        !req.headers.get("content-type")?.includes("application/json")
+      )
+        return fail("Нужен JSON", 400);
+      const body = write ? await req.text() : undefined;
+      if (body && body.length > 65536)
+        return fail("Слишком большой запрос", 400);
+      try {
+        const upstream = await fetch(
+          "https://tg.appxpy.com/polivalka/" + (read ? "state" : "commands"),
+          {
+            method: req.method,
+            redirect: "manual",
+            body,
+            headers: {
+              Authorization: "Bearer " + env.PANEL_KEY,
+              "Content-Type": "application/json",
+            },
+            signal: AbortSignal.timeout(5000),
+          },
+        );
+        if (
+          upstream.headers.get("content-type")?.includes("application/json") &&
+          [200, 202, 400, 409, 413].includes(upstream.status)
+        )
+          return json(await upstream.json(), upstream.status);
+      } catch {}
+      return fail("Сервер контроллера недоступен", 503);
+    }
     const db = env.DB,
       now = Date.now();
     const q = (sql: string, ...args: any[]) => db.prepare(sql).bind(...args);
