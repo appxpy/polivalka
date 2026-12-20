@@ -100,6 +100,8 @@ class Nvs : public Store {
     }
     return true;
   }
+  bool firstWebBoot() { return healthy && !prefs.getBool("webReady", false); }
+  void markWebReady() { prefs.putBool("webReady", true); }
   bool save(const Config& c) override {
     if (!healthy) return false;
     auto b = encode(c);
@@ -336,6 +338,14 @@ void setup() {
   bool ready = outputs.begin();
   Config c = defaults();
   bool stored = storage.load(c);
+  // Do not start inherited Telegram schedules before the owner reviews them.
+  if (stored && storage.firstWebBoot()) {
+    for (const auto& rule : c.rules)
+      if (rule.used && rule.enabled) c.paused = true;
+    stored = storage.save(c);
+    if (stored) storage.markWebReady();
+  }
+  Serial.printf("Web boot: PCA=%d NVS=%d channels=%d paused=%d\n", ready, stored, CONNECTED_CHANNELS, c.paused);
   appMutex = xSemaphoreCreateMutex();
   if (!appMutex) abort();
   engine.reset(new Engine(outputs, storage, c, CONNECTED_CHANNELS, true));
@@ -349,13 +359,20 @@ void setup() {
   if (!strlen(WIFI_SSID)) return;
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
   tls.useBuiltinCACertBundle();
+  tls.setHandshakeTimeout(8);
 }
 void loop() {
   if (WiFi.status() != WL_CONNECTED || time(nullptr) < 1704067200 || strncmp(API_ORIGIN, "https://", 8) ||
       strlen(DEVICE_TOKEN) < 32) {
+    static uint32_t lastLog = 0;
+    if (millis() - lastLog > 5000) {
+      lastLog = millis();
+      Serial.printf("Waiting: WiFi=%d clock=%d\n", WiFi.status(), time(nullptr) >= 1704067200);
+    }
     delay(500);
     return;
   }
@@ -373,8 +390,10 @@ void loop() {
   }
   String data;
   serializeJson(packet, data);
-  HTTPClient http;
-  http.setTimeout(4000);
+  // Keep the TLS connection between snapshots. A local destructor closes it.
+  static HTTPClient http;
+  http.setReuse(true);
+  http.setTimeout(2400);
   http.setConnectTimeout(4000);
   if (!http.begin(tls, String(API_ORIGIN) + "/api/sync")) {
     delay(2000);
@@ -384,10 +403,23 @@ void loop() {
   http.addHeader("Content-Type", "application/json");
   auto sent = millis();
   int code = http.POST(data);
+  uint32_t headersMs = millis() - sent;
   JsonDocument reply;
   bool success = code == 200 && !deserializeJson(reply, http.getString());
   const uint32_t elapsed = millis() - sent;
+  static int previous = 0;
+  if (!success || code != previous || elapsed > 1000)
+    Serial.printf("Web sync: HTTP=%d valid=%d headers=%lu time=%lu ms RSSI=%d\n", code, success, (unsigned long)headersMs, (unsigned long)elapsed, int(WiFi.RSSI()));
+  previous = success ? code : 0;
   http.end();
+  // The installation's uplink stalls after several exchanges on one socket.
+  // Rotate between requests without replaying any command or acknowledgement.
+  static unsigned exchanges = 0;
+  const bool rotate = success && ++exchanges >= 5;
+  if (!success || rotate) {
+    tls.stop();
+    exchanges = 0;
+  }
   bool fast = false;
   if (success) {
     Guard g;
@@ -412,5 +444,5 @@ void loop() {
     }
     fast = engine->phase() != Phase::Idle || resultId.length();
   }
-  delay(fast ? 250 : 2000);
+  delay(!success ? 500 : rotate ? 30 : fast ? 400 : 1700);
 }
