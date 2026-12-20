@@ -1,3 +1,4 @@
+import {authorize} from "./auth";
 import {
   commandError,
   commandSchema,
@@ -11,6 +12,7 @@ import { initial } from "../shared/initial";
 import { z } from "zod";
 interface Env {
   DB: D1Database;
+  JWT_SECRET: string;
   OWNER_TOKEN: string;
   DEVICE_TOKEN: string;
 }
@@ -27,14 +29,8 @@ export default {
   async fetch(req: Request, env: Env) {
     const route = new URL(req.url).pathname;
     const device = route === "/api/sync";
-    const token = device ? env.DEVICE_TOKEN : env.OWNER_TOKEN;
-    if (
-      !token ||
-      token.length < 32 ||
-      env.DEVICE_TOKEN === env.OWNER_TOKEN ||
-      req.headers.get("Authorization") !== "Bearer " + token
-    )
-      return fail("Проверь ключ доступа", 401);
+    const response = await authorize(req, env);
+    if (response) return response;
     const db = env.DB,
       now = Date.now();
     const q = (sql: string, ...args: any[]) => db.prepare(sql).bind(...args);

@@ -209,6 +209,7 @@ bool Engine::enqueue(unsigned plant, unsigned ml, int64_t epoch) {
 std::string Engine::water(unsigned plant, unsigned ml, uint32_t id, int64_t epoch) {
   if (plant < 1 || plant > PLANTS) return "Номер растения: 1–5.";
   if (exclusive()) return "Идёт ручной цикл.";
+  if (!readyForPump()) return "Настрой все подключённые клапаны.";
   if (needsCalibration()) return "Сначала измерь расход.";
   if (!available(plant - 1)) return "Сначала настрой клапан этого растения: /valve N OPEN CLOSE.";
   if (!ml || ml > 500 || uint64_t(ml) * cfg_.msPerMl > MAX_RUN_MS)
@@ -225,6 +226,7 @@ std::string Engine::water(unsigned plant, unsigned ml, uint32_t id, int64_t epoc
          (cfg_.calibrated ? ")." : "; расход пока расчётный).");
 }
 std::string Engine::manual(unsigned plant, Mode mode, unsigned amount, uint32_t id) {
+  if (mode != Mode::ValveTest && !readyForPump()) return "Настрой все подключённые клапаны.";
   if (!available(plant - 1) || fault_ || empty() || cfg_.paused)
     return "Запуск заблокирован. Проверь состояние блока.";
   if (phase_ != Phase::Idle || !queue_.empty()) return "Контроллер занят.";
@@ -279,19 +281,16 @@ bool Engine::endTune(bool save, uint32_t now, uint32_t id) {
     phase_ = Phase::Idle;
     return true;
   }
-  if (!hw_.servo(job_.plant, cfg_.plants[job_.plant].closed)) {
-    fail("Не удалось отправить команду закрытия");
-    return false;
-  }
-  phase_ = Phase::Closing;
   active_ = true;
-  since_ = now;
-  completion_ = save ? "Настройка сохранена" : "Возврат к сохранённому закрытию";
+  now_ = now;
+  finish(save ? "Настройка сохранена" : "Возврат к сохранённому открытию");
   return true;
 }
 void Engine::stop(const std::string& why) {
   queue_.clear();
   setPump(false);
+  if (phase_ == Phase::Releasing) return;
+  if (phase_ == Phase::Tuning && moved_) active_ = true;
   if (active_ && phase_ != Phase::Fault) {
     completion_ = why;
     phase_ = Phase::Draining;
@@ -301,7 +300,38 @@ void Engine::stop(const std::string& why) {
     if (!fault_) phase_ = Phase::Idle;
   }
 }
+bool Engine::readyForPump() const {
+  for (unsigned p = 0; p < channels_; ++p)
+    if (!available(p)) return false;
+  return true;
+}
+// Move one servo at a time. Only the selected valve moves in a bench test.
+void Engine::releaseNext() {
+  while (prepare_ < PLANTS) {
+    const unsigned p = prepare_++;
+    if (!available(p) || (job_.mode == Mode::ValveTest && p != job_.plant)) continue;
+    if (!hw_.servo(p, cfg_.plants[p].open)) {
+      fail("Не удалось открыть клапан после остановки");
+      return;
+    }
+    since_ = now_;
+    return;
+  }
+  hw_.off();
+  active_ = false;
+  phase_ = Phase::Idle;
+  notify(completion_ + ": " + std::string(cfg_.plants[job_.plant].name) + ".");
+}
 void Engine::prepare() {
+  if (job_.mode == Mode::ValveTest) {
+    if (!hw_.servo(job_.plant, cfg_.plants[job_.plant].closed)) {
+      fail("клапан не отвечает");
+      return;
+    }
+    phase_ = Phase::Preparing;
+    since_ = now_;
+    return;
+  }
   while (prepare_ < PLANTS) {
     unsigned p = prepare_++;
     if (p == job_.plant || !available(p)) continue;
@@ -346,7 +376,7 @@ void Engine::schedules(int64_t epoch) {
       notify("По графику пропущено — ручной цикл или нет калибровки.");
       continue;
     }
-    if (!available(r.plant) || !enqueue(r.plant + 1, r.ml, epoch))
+    if (!readyForPump() || !available(r.plant) || !enqueue(r.plant + 1, r.ml, epoch))
       notify("Полив по расписанию пропущен: клапан не настроен или очередь заполнена.");
   }
 }
@@ -370,6 +400,10 @@ void Engine::tick(uint32_t now, int64_t epoch) {
       notify("Полив отменён: более 30 минут в очереди.");
       return;
     }
+    if (!available(job_.plant) || (job_.mode != Mode::ValveTest && !readyForPump())) {
+      notify("Полив отменён. Проверь настройки клапанов.");
+      return;
+    }
     active_ = true;
     prepare_ = 0;
     completion_ = "Полив завершён";
@@ -381,16 +415,17 @@ void Engine::tick(uint32_t now, int64_t epoch) {
   }
   switch (phase_) {
     case Phase::Preparing:
-      if (uint32_t(now - since_) >= SETTLE_MS) prepare();
+      if (uint32_t(now - since_) >= SETTLE_MS) {
+        if (job_.mode == Mode::ValveTest)
+          finish("Проверка клапана завершена");
+        else
+          prepare();
+      }
       break;
     case Phase::Opening:
       if (uint32_t(now - since_) >= SETTLE_MS) {
         if (empty() || cfg_.paused) {
           finish("Полив отменён");
-          break;
-        }
-        if (job_.mode == Mode::ValveTest) {
-          finish("Проверка клапана завершена");
           break;
         }
         setPump(true);
@@ -403,21 +438,13 @@ void Engine::tick(uint32_t now, int64_t epoch) {
       break;
     case Phase::Draining:
       if (uint32_t(now - since_) >= DRAIN_MS) {
-        if (!hw_.servo(job_.plant, cfg_.plants[job_.plant].closed)) {
-          fail("клапан не закрылся по команде");
-          break;
-        }
-        phase_ = Phase::Closing;
-        since_ = now;
+        phase_ = Phase::Releasing;
+        prepare_ = 0;
+        releaseNext();
       }
       break;
-    case Phase::Closing:
-      if (uint32_t(now - since_) >= SETTLE_MS) {
-        hw_.off();
-        active_ = false;
-        phase_ = Phase::Idle;
-        notify(completion_ + ": " + std::string(cfg_.plants[job_.plant].name) + ".");
-      }
+    case Phase::Releasing:
+      if (uint32_t(now - since_) >= SETTLE_MS) releaseNext();
       break;
     default:
       break;

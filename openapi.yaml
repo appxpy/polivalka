@@ -11,11 +11,35 @@ info:
 servers:
   - url: /
 paths:
+  /api/login:
+    post:
+      operationId: login
+      summary: Создать сеанс на 90 дней
+      description: Нужен Origin того же сайта. В браузере ключ передаётся только при входе.
+      security: [{owner: []}]
+      responses:
+        '204':
+          description: Сеанс создан
+          headers:
+            Set-Cookie:
+              description: JWT в Secure HttpOnly SameSite=Strict cookie
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/logout:
+    post:
+      operationId: logout
+      summary: Отозвать текущий сеанс и очистить cookie
+      description: Нужен Origin того же сайта.
+      security: [{session: []}]
+      responses:
+        '204': {description: Сеанс завершён}
+        default: {$ref: '#/components/responses/Error'}
   /api/state:
     get:
       operationId: getState
       summary: Получить последнее известное состояние
-      security: [{owner: []}]
+      security: [{owner: []}, {session: []}]
       responses:
         '200':
           description: При потере связи снимок доступен только для чтения.
@@ -29,11 +53,11 @@ paths:
       operationId: submitCommand
       summary: Передать команду для ближайшей синхронизации
       description: |
-        Для одного действия использовать один id. При потере ответа сверить
+        При использовании cookie нужен Origin того же сайта. Для одного действия использовать один id. При потере ответа сверить
         pending и result с id через GET /api/state. Автоповтор запуска запрещён.
         Команда действует 12 секунд. После 10 секунд без снимка Worker
         блокирует отправку. При потере связи ESP32 обслуживает локальные таймеры.
-      security: [{owner: []}]
+      security: [{owner: []}, {session: []}]
       requestBody:
         required: true
         content:
@@ -96,6 +120,10 @@ paths:
         default: {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-polivalka
     owner:
       type: http
       scheme: bearer
@@ -171,7 +199,7 @@ components:
       properties:
         phase:
           type: string
-          enum: [idle, preparing, opening, pumping, draining, closing, fault, tuning]
+          enum: [idle, preparing, opening, pumping, draining, releasing, fault, tuning]
         mode: {enum: [volume, timed, measure, valveTest, null]}
         activeChannel:
           oneOf:

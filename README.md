@@ -19,18 +19,18 @@ npm run dev
 
 ## Как работает
 
-- **src** — React, GSAP и Vite. Вход по ключу владельца, хранение в sessionStorage вкладки. Добавление растения кнопкой «+» на свободный канал. В «Настройках» доступны переименование, удаление, клапан, общий расход и бак. Для удаления растения сначала убери его правила. История привязана к каналу.
+- **src** — React, GSAP и Vite. Вход по ключу владельца, затем JWT на 90 дней в Secure HttpOnly cookie с SameSite=Strict. Выход отзывает сеанс в D1. Для выхода на всех устройствах смени JWT_SECRET. Добавление растения кнопкой «+» на свободный канал. В «Настройках» доступны переименование, удаление, клапан, общий расход и бак. Для удаления растения сначала убери его правила. История привязана к каналу.
 - **worker** — один Cloudflare Worker для API и статики из dist. D1 хранит последний снимок, команды, результаты и журнал. GET /api/state возвращает до 256 последних событий. Обмен с устройством идёт через POST /api/sync. Отдельные ключи для браузера и платы.
-- **firmware/polivalka** — скетч ESP32 без Telegram. Контроллер сам исполняет расписания и выключает насос. Открытие → 500 мс → насос → отключение → 200 мс → закрытие. Длительность до 300 секунд, замер до 60 секунд. В настройке клапана PWM удерживается до выхода, включая потерю связи. Не оставляй нагруженную серву без присмотра.
+- **firmware/polivalka** — скетч ESP32 без Telegram. Контроллер сам исполняет расписания и выключает насос. Закрытие остальных клапанов → открытие выбранного → 500 мс → насос → отключение → 200 мс → поочерёдное открытие всех подключённых клапанов → отключение PWM. На каждый привод отведено 500 мс. Для полива настрой все CONNECTED_CHANNELS. При открытых линиях проверь отсутствие самотёка и перетока между горшками. При аппаратной ошибке насос отключается, положение клапанов не гарантировано. Длительность до 300 секунд, замер до 60 секунд. В настройке клапана PWM удерживается до выхода, включая потерю связи. Не оставляй нагруженную серву без присмотра.
 - Команда живёт 12 секунд. Worker отдаёт её один раз, без автоматического повторного запуска после потери ответа. «Стоп» имеет приоритет. Через 10 секунд без снимка команды недоступны. Потеря связи не отключает таймеры и расписания платы. Если остановка не подтверждена, проверь установку на месте. Датчика уровня и обратной связи о положении привода нет.
 
 ## Локальный API
 
-Создай локальный файл `.dev.vars` с разными случайными значениями OWNER_TOKEN и DEVICE_TOKEN длиной от 32 символов. Для пустой рабочей копии
+Создай локальный файл `.dev.vars` с разными случайными значениями OWNER_TOKEN, DEVICE_TOKEN и JWT_SECRET длиной от 32 символов. Для пустой рабочей копии
 
 ```sh
 umask 077
-node --input-type=module -e "import {randomBytes} from 'node:crypto'; for(const k of ['OWNER','DEVICE']) console.log(k+'_TOKEN='+randomBytes(32).toString('hex'))" > .dev.vars
+node --input-type=module -e "import {randomBytes} from 'node:crypto'; for(const k of ['OWNER_TOKEN','DEVICE_TOKEN','JWT_SECRET']) console.log(k+'='+randomBytes(32).toString('hex'))" > .dev.vars
 npm run build
 npx wrangler d1 migrations apply DB --local
 npm run local -- --port 8799
@@ -40,7 +40,8 @@ npm run local -- --port 8799
 
 ```sh
 npm test
-TEST_LOCAL=1 node --env-file=.dev.vars --import tsx --test tests/app.test.ts
+TEST_LOCAL=1 node --env-file=.dev.vars --import tsx --test tests/*.test.ts
+c++ -std=c++17 tests/valves.cpp firmware/polivalka/core.cpp -o /tmp/polivalka-test && /tmp/polivalka-test
 npx wrangler deploy --dry-run
 ```
 
@@ -48,9 +49,11 @@ npx wrangler deploy --dry-run
 
 ## Публикация в Cloudflare
 
+Рабочий адрес [polivalka.appxpy.com](https://polivalka.appxpy.com) привязан в Cloudflare через Workers → polivalka → Domains. В репозитории уже указан ID базы. Для отдельной установки выполни следующие шаги.
+
 1. Авторизуй Wrangler через `npx wrangler login`. Создай D1 командой `npx wrangler d1 create polivalka`. Добавь полученный `database_id` в существующую привязку DB в wrangler.jsonc.
 2. Выполни `npx wrangler d1 migrations apply DB --remote`, затем `npm run deploy`. Без секретов доступ к API закрыт.
-3. Задай два независимых секрета командами `npx wrangler secret put OWNER_TOKEN` и `npx wrangler secret put DEVICE_TOKEN`. Используй отдельные от локального теста значения. Для последующих сборок из Git в Workers Builds укажи `npm run build` и `npx wrangler deploy`. При изменении схемы отдельно применяй миграции.
+3. Задай три независимых секрета командами `npx wrangler secret put JWT_SECRET`, `npx wrangler secret put OWNER_TOKEN` и `npx wrangler secret put DEVICE_TOKEN`. Используй отдельные от локального теста значения. Для последующих сборок из Git в Workers Builds укажи `npm run build` и `npx wrangler deploy`. При изменении схемы отдельно применяй миграции.
 4. Подключи контроллер к опубликованному HTTPS-адресу. Ключ устройства остаётся в его локальном secrets.h. В браузере вводи только ключ владельца. Не публикуй ключи, файлы прошивки с секретами или .dev.vars.
 
 ## Сборка ESP32

@@ -57,7 +57,7 @@ struct Notice {
   bool urgent = false;
   uint64_t id = 0;
 };
-enum class Phase { Idle, Preparing, Opening, Pumping, Draining, Closing, Fault, Tuning };
+enum class Phase { Idle, Preparing, Opening, Pumping, Draining, Releasing, Fault, Tuning };
 class Engine {
  public:
   Engine(Hardware&, Store&, Config = defaults(), unsigned channels = PLANTS, bool live = false);
@@ -117,6 +117,8 @@ class Engine {
   void setPump(bool);
   void fail(const std::string&);
   void prepare();
+  void releaseNext();
+  bool readyForPump() const;
   void finish(const std::string&);
   void schedules(int64_t);
   bool enqueue(unsigned, unsigned, int64_t);

@@ -13,5 +13,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: c++ -std=c++17 tests/valves.cpp firmware/polivalka/core.cpp -o /tmp/valves && /tmp/valves
       - run: npm run build
       - run: npx wrangler deploy --dry-run

@@ -50,7 +50,7 @@
   cursor: pointer;
   font-weight: 750;
 }
-.login button + button {
+.login button:last-child {
   background: transparent;
 }
 .login p {
@@ -60,4 +60,9 @@
   .login > img {
     display: none;
   }
+}
+.login small {
+  display: block;
+  margin-top: 10px;
+  text-align: center;
 }

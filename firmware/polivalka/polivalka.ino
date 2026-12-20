@@ -134,7 +134,7 @@ void snapshot(JsonObject s) {
   const Config& c = e.config();
   auto d = s["device"].to<JsonObject>();
   const char* phases[] = {"idle",     "preparing", "opening", "pumping",
-                          "draining", "closing",   "fault",   "tuning"};
+                          "draining", "releasing",   "fault",   "tuning"};
   const char* modes[] = {"volume", "timed", "measure", "valveTest"};
   auto phase = e.phase();
   d["phase"] = phases[int(phase)];

@@ -77,7 +77,7 @@ const deviceSchema = z.strictObject({
     "opening",
     "pumping",
     "draining",
-    "closing",
+    "releasing",
     "fault",
     "tuning",
   ]),

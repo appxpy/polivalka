@@ -8,16 +8,27 @@ import { type State, type Command, commandSchema } from "../shared/api";
 import { Demo } from "./demo";
 import "./login.css";
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-async function request(token: string, c?: Command) {
+sessionStorage.removeItem("token");
+class Expired extends Error {}
+async function session(action: "login" | "logout", key?: string) {
+  const r = await fetch("/api/" + action, {
+    method: "POST",
+    headers: key ? { Authorization: "Bearer " + key } : {},
+    signal: AbortSignal.timeout(8000),
+  });
+  if (r.status !== 204)
+    throw Error(r.status === 401 ? "Неверный ключ" : "Нет связи с сервером");
+}
+async function request(c?: Command) {
   const r = await fetch(c ? "/api/commands" : "/api/state", {
     method: c ? "POST" : "GET",
     headers: {
-      Authorization: "Bearer " + token,
       "Content-Type": "application/json",
     },
     body: c ? JSON.stringify(c) : undefined,
     signal: AbortSignal.timeout(5000),
   });
+  if (r.status === 401) throw new Expired();
   if (!r.headers.get("content-type")?.includes("application/json"))
     throw Error("API недоступен. Для локального просмотра открой демо.");
   const data = (await r.json()) as State & { error?: string };
@@ -28,20 +39,31 @@ function Root() {
   const [demo, setDemo] = useState(() =>
     location.hash === "#demo" ? new Demo() : null,
   );
-  const [token, setToken] = useState(sessionStorage.getItem("token") || "");
+  const [active, setActive] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [s, set] = useState<State | null>(demo?.state ?? null);
   const [error, err] = useState("");
   const seq = useRef(0);
   const last = useRef(0);
-  function logout() {
-    sessionStorage.removeItem("token");
-    location.replace(location.pathname + "#login");
-    location.reload();
+  async function logout() {
+    if (demo) {
+      location.replace(location.pathname);
+      return;
+    }
+    try {
+      await session("logout");
+      last.current = ++seq.current;
+      setActive(false);
+      set(null);
+      err("");
+    } catch {
+      window.alert("Не удалось выйти. Проверь соединение и повтори выход.");
+    }
   }
   async function poll() {
     const num = ++seq.current;
     try {
-      const next: State = await request(token);
+      const next: State = await request();
       if (num > last.current) {
         last.current = num;
         set(next);
@@ -51,6 +73,12 @@ function Root() {
     } catch (e) {
       if (num > last.current) {
         last.current = num;
+        if (e instanceof Expired) {
+          setActive(false);
+          set(null);
+          err("");
+          throw e;
+        }
         set((old) => (old ? { ...old, online: false } : null));
         err((e as Error).message);
       }
@@ -67,7 +95,7 @@ function Root() {
       }, 250);
       return () => clearInterval(timer);
     }
-    if (!token) return;
+    if (!active) return;
     let off = false;
     async function run() {
       while (!off) {
@@ -79,7 +107,7 @@ function Root() {
     return () => {
       off = true;
     };
-  }, [demo, token]);
+  }, [demo, active]);
   async function send(input: Omit<Command, "id">) {
     const c = commandSchema.parse({ ...input, id: crypto.randomUUID() });
     if (demo) {
@@ -87,7 +115,7 @@ function Root() {
       set(structuredClone(demo.state));
       return;
     }
-    await request(token, c);
+    await request(c);
     const until = Date.now() + 13000;
     while (Date.now() < until) {
       const state = await poll();
@@ -107,14 +135,18 @@ function Root() {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          let key = String(new FormData(e.currentTarget).get("key")).trim();
+          if (busy) return;
+          setBusy(true);
+          const key = String(new FormData(e.currentTarget).get("key")).trim();
           try {
-            const data = await request(key);
-            sessionStorage.setItem("token", key);
-            setToken(key);
-            set(data);
+            await session("login", key);
+            err("");
+            setActive(true);
+            await poll();
           } catch (e) {
-            err((e as Error).message);
+            err((e as Error).message || "Браузер не сохранил сеанс");
+          } finally {
+            setBusy(false);
           }
         }}
       >
@@ -132,7 +164,10 @@ function Root() {
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button>Войти</button>
+        <button disabled={busy || (active && !error)}>
+          {busy || (active && !error) ? "Подключение…" : "Войти"}
+        </button>
+        <small>На этом устройстве вход сохранится на 90 дней</small>
         <button
           type="button"
           onClick={() => {
