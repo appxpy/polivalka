@@ -1,0 +1,44 @@
+{
+  "name": "polivalka",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "local": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/appxpy/polivalka.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/appxpy/polivalka/issues"
+  },
+  "homepage": "https://github.com/appxpy/polivalka#readme",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "gsap": "3.15.1",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "8.4.4",
+    "wrangler": "4.176.0"
+  }
+}
