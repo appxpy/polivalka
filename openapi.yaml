@@ -197,6 +197,18 @@ components:
       additionalProperties: false
       required: [phase, activeChannel, mode, pump, paused, empty, manualEmpty, sensor, clock, utcOffset, queued, msPerMl, remainingMs, measuredMs]
       properties:
+        pingMs: {type: integer, minimum: 0, description: Длительность предыдущего успешного обмена ESP32 с API в мс}
+        servos:
+          type: array
+          description: По порядку от CH0. Значения команд, без обратной связи о положении.
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [lastUs, pwm]
+            properties:
+              lastUs: {type: [integer, 'null'], minimum: 1000, maximum: 2000}
+              pwm: {type: [boolean, 'null'], description: null при неизвестном состоянии}
         phase:
           type: string
           enum: [idle, preparing, opening, pumping, draining, releasing, fault, tuning]

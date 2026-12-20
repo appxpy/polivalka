@@ -19,6 +19,7 @@ import {
   type Rule,
 } from "../shared/api";
 import { Overview, clock, zone, days, letter } from "./ui/Overview";
+import { System, Logs } from "./ui/System";
 import "./app.css";
 
 type Request = Omit<Command, "id"> & { value?: number; payload?: any };
@@ -28,7 +29,8 @@ type Props = {
   send: (c: Request) => Promise<void>;
   logout: () => void;
 };
-const tabs = ["Обзор", "Расписание", "Настройки"];
+const paths = ["/", "/schedule", "/settings", "/system"];
+const tabs = ["Обзор", "Расписание", "Настройки", "Система"];
 const titles = {
   select: "Растения",
   plantAdd: "Добавить растение",
@@ -61,7 +63,9 @@ const displayTime = (ms: number) =>
 
 export default function App({ state: s, send, demo, logout }: Props) {
   const d = s.device;
-  const [page, go] = useState(0),
+  const [page, setPage] = useState(() =>
+      Math.max(0, paths.indexOf(location.pathname)),
+    ),
     [chosen, choose] = useState(0),
     [menu, toggle] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null),
@@ -180,6 +184,20 @@ export default function App({ state: s, send, demo, logout }: Props) {
       },
     );
   }
+  function go(i: number) {
+    if (location.pathname !== paths[i])
+      history.pushState(null, "", paths[i] + location.hash);
+    setPage(i);
+  }
+  useLayoutEffect(() => {
+    function back() {
+      setPage(Math.max(0, paths.indexOf(location.pathname)));
+      toggle(false);
+      setPanel(null);
+    }
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
   function navigate(i: number) {
     go(i);
     toggle(false);
@@ -540,7 +558,9 @@ export default function App({ state: s, send, demo, logout }: Props) {
         </div>
       )}
       <main className="pv-sheet">
-        {!plant && page !== 2 ? (
+        {page === 3 ? (
+          <System s={s} phase={phases[d.phase]} />
+        ) : !plant && page !== 2 ? (
           <section className="pv-empty">
             <h1>{s.lastSeen ? "Растения" : "Подключение"}</h1>
             {s.lastSeen ? (
@@ -743,6 +763,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
                 )}
               </article>
             </div>
+            <Logs s={s} />
           </section>
         )}
       </main>

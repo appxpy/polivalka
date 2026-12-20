@@ -88,7 +88,7 @@ function Root() {
   useEffect(() => {
     if (demo) {
       const timer = setInterval(() => {
-        if (demo.end) {
+        if (demo.end || Date.now() - (demo.state.lastSeen ?? 0) >= 2000) {
           demo.update();
           set(structuredClone(demo.state));
         }
@@ -99,8 +99,14 @@ function Root() {
     let off = false;
     async function run() {
       while (!off) {
-        await poll().catch(() => {});
-        await wait(document.hidden ? 5000 : 1700);
+        const snapshot = await poll().catch(() => null);
+        await wait(
+          document.hidden
+            ? 5000
+            : snapshot?.online && snapshot.device.phase !== "idle"
+              ? 450
+              : 1700,
+        );
       }
     }
     run();

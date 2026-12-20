@@ -13,6 +13,8 @@ export function example(): State {
     openUs: 1500,
     closedUs: 1920,
   }));
+  s.device.pingMs = 82;
+  s.device.servos = s.channels.map((p) => ({ lastUs: p.openUs, pwm: false }));
   s.rules = s.channels.map(({ id }) => ({
     id: id + 1,
     channel: id,
@@ -45,6 +47,7 @@ export class Demo {
     const s = this.state,
       d = s.device;
     s.lastSeen = now;
+    d.pingMs = 70 + (Math.floor(now / 2000) % 23);
     if (!this.end) return;
     if (now >= this.end) {
       s.history.unshift({
@@ -69,6 +72,7 @@ export class Demo {
     const d = this.state.device;
     this.end = 0;
     this.ml = undefined;
+    d.servos = safeIdle(this.state);
     d.pump = false;
     d.phase = "idle";
     d.activeChannel = null;
@@ -139,11 +143,21 @@ export class Demo {
           n = 1;
           while (s.rules.some((r) => r.id === n)) n++;
         }
+        s.device.pingMs = 82;
+        s.device.servos = s.channels.map((p) => ({
+          lastUs: p.openUs,
+          pwm: false,
+        }));
         s.rules = s.rules.filter((r) => r.id !== n);
         s.rules.push({ ...c.payload, id: n, channel: id });
         break;
       }
       case "ruleDelete":
+        s.device.pingMs = 82;
+        s.device.servos = s.channels.map((p) => ({
+          lastUs: p.openUs,
+          pwm: false,
+        }));
         s.rules = s.rules.filter((r) => r.id !== c.value);
         break;
       case "measureStop":
@@ -172,6 +186,38 @@ export class Demo {
                 : 700);
         this.update();
     }
+    if (c.type === "tunePreview" && d.draft && d.servos)
+      d.servos[id] = {
+        pwm: true,
+        lastUs: d.draft.closed ? d.draft.closedUs : d.draft.openUs,
+      };
+    if (this.end)
+      d.servos = Array.from({ length: 5 }, (_, i) => {
+        const ch = s.channels.find((x) => x.id === i);
+        const test = d.mode === "valveTest";
+        return {
+          pwm: !!ch && (!test || i === id),
+          lastUs: ch
+            ? (test ? i === id : i !== id)
+              ? ch.closedUs
+              : ch.openUs
+            : null,
+        };
+      });
+    if (c.type === "plantAdd" || c.type === "plantRemove")
+      d.servos = safeIdle(s);
+    s.history.unshift({
+      at: Date.now(),
+      channel: id,
+      text: "Принято · " + c.type,
+    });
     s.result = { id: c.id, ok: true, message: "Готово" };
   }
+}
+
+function safeIdle(s: State) {
+  return Array.from({ length: 5 }, (_, i) => ({
+    lastUs: s.channels.find((x) => x.id === i)?.openUs ?? null,
+    pwm: false,
+  }));
 }

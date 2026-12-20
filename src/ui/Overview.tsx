@@ -1,3 +1,4 @@
+import { LinkStatus } from "./System";
 import { useState } from "react";
 import { ArrowUpRight, Plus } from "lucide-react";
 import type { Channel, State } from "../../shared/api";
@@ -56,7 +57,9 @@ export function Overview({
   const now = (state.lastSeen ?? Date.now()) + offset;
   const next = nextWater(state, plant, now);
   const history = state.history
-    .filter((e) => e.channel === plant.id)
+    .filter(
+      (e) => e.channel === plant.id && !/^(Принято|Отклонено) · /.test(e.text),
+    )
     .sort((a, b) => b.at - a.at);
   const data = Array.from({ length: 7 }, (_, i) => {
     const from = (Math.floor(now / dayMs) - 6 + i) * dayMs;
@@ -146,10 +149,7 @@ export function Overview({
               {plant.name}
             </button>
           </h1>
-          <div className="pv-status">
-            <i className={unavailable ? "muted" : ""} />
-            {unavailable || "На связи"}
-          </div>
+          <LinkStatus s={state} label={unavailable} />
           <div className="pv-actions">
             <button
               className="pv-primary"

@@ -41,6 +41,21 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    async function visit(name) {
+      if (width < 761) await button("Меню").click();
+      await button(name).click();
+    }
+    await visit("Настройки");
+    await page.getByRole("heading", { name: "Логи" }).waitFor();
+    await page.getByLabel("Канал журнала").selectOption("0");
+    await visit("Система");
+    assert.equal(await page.locator(".pv-drive").count(), 5);
+    assert.match(page.url(), /system#demo$/);
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     assert.deepEqual(errors, []);
     console.log(width, "px · selection, add D/E, cap, run, stop and resume OK");
     await page.close();

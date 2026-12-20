@@ -1,3 +1,4 @@
+#include <sys/time.h>
 #include <Adafruit_PWMServoDriver.h>
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -20,6 +21,9 @@ class Outputs : public Hardware {
   bool ready = false;
 
  public:
+  uint16_t lastUs[PLANTS]{};
+  int8_t pwm[PLANTS]{-1,-1,-1,-1,-1};
+
   bool begin() {
     pinMode(PUMP_GPIO, OUTPUT);
     digitalWrite(PUMP_GPIO, LOW);
@@ -49,20 +53,29 @@ class Outputs : public Hardware {
   bool servo(uint8_t channel, uint16_t us) override {
     if (!ready || channel >= PLANTS || us < 1000 || us > 2000) return false;
 #if WATERING_DRY_RUN
+    lastUs[channel] = us;
+    pwm[channel] = 1;
     Serial.printf("SIM CH%u %u us\n", channel, us);
     return true;
 #else
     Serial.printf("CH%u us=%u\n", channel, us);
     uint16_t ticks = (us * 4096UL + 10000UL) / 20000UL;
-    return pca.setPWM(channel, 0, ticks) == 0 && pca.getPWM(channel, true) == ticks;
+    bool ok = pca.setPWM(channel, 0, ticks) == 0 && pca.getPWM(channel, true) == ticks;
+    if (ok) lastUs[channel] = us;
+    pwm[channel] = ok ? 1 : -1;
+    return ok;
 #endif
   }
   void off() override {
 #if WATERING_DRY_RUN
+    for (auto &v : pwm) v = 0;
     Serial.println("SIM all servo PWM OFF");
 #else
     if (ready)
-      for (unsigned c = 0; c < 16; ++c) pca.setPWM(c, 0, 4096);
+      for (unsigned c = 0; c < 16; ++c) {
+        bool ok = pca.setPWM(c, 0, 4096) == 0;
+        if (c < PLANTS) pwm[c] = ok ? 0 : -1;
+      }
 #endif
   }
 } outputs;
@@ -102,7 +115,7 @@ struct Guard {
 uint32_t measured = 0;
 String resultId, resultText;
 bool resultOK = false;
-uint32_t lastGood = 0;
+uint32_t lastGood = 0, pingMs = 0;
 struct Item {
   int64_t at;
   int channel;
@@ -110,6 +123,13 @@ struct Item {
   unsigned ml;
 };
 std::deque<Item> events;
+int64_t eventTime() {
+  timeval tv{};
+  gettimeofday(&tv, nullptr);
+  const int64_t ms = int64_t(tv.tv_sec) * 1000 + tv.tv_usec / 1000;
+  // Avoid losing a newer event when a snapshot is acknowledged in the same millisecond.
+  return !events.empty() && events.back().at >= ms ? events.back().at + 1 : ms;
+}
 void control(void*) {
   for (;;) {
     {
@@ -122,7 +142,7 @@ void control(void*) {
         const Job& j = e.active();
         unsigned ml = (j.mode == Mode::Volume && n->text.rfind("Полив завершён:", 0) == 0) ? j.ml : 0;
         if (events.size() >= 24) events.pop_front();
-        events.push_back({int64_t(time(nullptr)) * 1000 + millis() % 1000, j.plant, n->text, ml});
+        events.push_back({eventTime(), j.plant, n->text, ml});
         e.acknowledgeNotice();
       }
     }
@@ -148,6 +168,15 @@ void snapshot(JsonObject s) {
       d["draft"]["closed"] = e.tuningClosed();
     } else
       d["mode"] = modes[int(e.active().mode)];
+  }
+  if (lastGood) d["pingMs"] = pingMs;
+  auto signals = d["servos"].to<JsonArray>();
+  for (unsigned i = 0; i < CONNECTED_CHANNELS; ++i) {
+    auto info = signals.add<JsonObject>();
+    if (outputs.lastUs[i]) info["lastUs"] = outputs.lastUs[i];
+    else info["lastUs"] = nullptr;
+    if (outputs.pwm[i] >= 0) info["pwm"] = outputs.pwm[i] == 1;
+    else info["pwm"] = nullptr;
   }
   d["pump"] = e.pumpActive();
   d["paused"] = c.paused;
@@ -357,11 +386,13 @@ void loop() {
   int code = http.POST(data);
   JsonDocument reply;
   bool success = code == 200 && !deserializeJson(reply, http.getString());
+  const uint32_t elapsed = millis() - sent;
   http.end();
   bool fast = false;
   if (success) {
     Guard g;
     lastGood = millis();
+    pingMs = elapsed;
     while (!events.empty() && events.front().at <= through) events.pop_front();
     auto cmd = reply["command"].as<JsonObjectConst>();
     if (cmd.isNull())
@@ -372,6 +403,11 @@ void loop() {
         resultId = id;
         resultOK = (millis() - sent < 8000 || cmd["type"] == "stop") && applyCommand(cmd);
         resultText = resultOK ? "Выполнено" : "Команда отклонена контроллером";
+        if (events.size() >= 24) events.pop_front();
+        const char *kind = cmd["type"] | "";
+        events.push_back({eventTime(),
+                          uint8_t(cmd["channel"] | 0),
+                          std::string(resultOK ? "Принято · " : "Отклонено · ") + kind, 0});
       }
     }
     fast = engine->phase() != Phase::Idle || resultId.length();

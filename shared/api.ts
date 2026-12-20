@@ -71,6 +71,16 @@ export const resultSchema = z.strictObject({
 });
 
 const deviceSchema = z.strictObject({
+  pingMs: z.int().nonnegative().optional(),
+  servos: z
+    .array(
+      z.strictObject({
+        lastUs: integer(1000, 2000).nullable(),
+        pwm: z.boolean().nullable(),
+      }),
+    )
+    .max(5)
+    .optional(),
   phase: z.enum([
     "idle",
     "preparing",
