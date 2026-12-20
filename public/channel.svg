@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="67mm" viewBox="-42 -45.5 90 67">
+<metadata>CAD XY mm; SVG y=-CAD_y. Service stepR3, surfaceZ35.0 source.</metadata>
+<g id="BLACK" fill="#11191c" fill-rule="evenodd">
+<path d="M 19.500000,-7.500000 L 44.500000,-7.500000 L 47.500000,-10.500000 L 22.500000,-10.500000 Z"/>
+<path d="M 19.500000,-11.700000 L 44.500000,-11.700000 L 47.500000,-14.700000 L 22.500000,-14.700000 Z"/>
+<path d="M 19.500000,-15.900000 L 44.500000,-15.900000 L 47.500000,-18.900000 L 22.500000,-18.900000 Z"/>
+</g>
+<g id="ORANGE" fill="#ff5b16" fill-rule="evenodd">
+</g>
+</svg>
