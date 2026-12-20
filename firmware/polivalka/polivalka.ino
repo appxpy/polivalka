@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "core.h"
+#include "link.h"
 #include "settings.h"
 using namespace watering;
 SET_LOOP_TASK_STACK_SIZE(24576);
@@ -333,6 +334,13 @@ bool applyCommand(JsonObjectConst cmd) {
   return false;
 }
 WiFiClientSecure tls;
+LinkRecovery recovery;
+void startStation() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  WiFi.setSleep(false);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+}
 void setup() {
   Serial.begin(115200);
   bool ready = outputs.begin();
@@ -357,16 +365,35 @@ void setup() {
   }
   if (xTaskCreatePinnedToCore(control, "control", 12288, nullptr, 3, nullptr, 1) != pdPASS) abort();
   if (!strlen(WIFI_SSID)) return;
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.setSleep(false);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  WiFi.persistent(false);
+  WiFi.onEvent([](WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+      Serial.printf("WiFi lost reason=%u at=%lu\n", info.wifi_sta_disconnected.reason, millis());
+    if (event == ARDUINO_EVENT_WIFI_STA_LOST_IP) Serial.println("WiFi lost IP");
+    if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP) Serial.printf("WiFi got IP at=%lu\n", millis());
+  });
+  startStation();
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
   tls.useBuiltinCACertBundle();
   tls.setHandshakeTimeout(8);
 }
 void loop() {
-  if (WiFi.status() != WL_CONNECTED || time(nullptr) < 1704067200 || strncmp(API_ORIGIN, "https://", 8) ||
+  const bool connected = WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0);
+  const auto action = recovery.check(connected, millis());
+  if (action != LinkRecovery::Wait && strlen(WIFI_SSID)) {
+    tls.stop();
+    if (action == LinkRecovery::RestartRadio) {
+      Serial.println("WiFi restart STA");
+      WiFi.mode(WIFI_OFF);
+      delay(150);
+      startStation();
+    } else {
+      Serial.println("WiFi rejoin");
+      WiFi.disconnect(false, false, 500);
+      WiFi.reconnect();
+    }
+  }
+  if (!connected || time(nullptr) < 1704067200 || strncmp(API_ORIGIN, "https://", 8) ||
       strlen(DEVICE_TOKEN) < 32) {
     static uint32_t lastLog = 0;
     if (millis() - lastLog > 5000) {
@@ -401,7 +428,18 @@ void loop() {
   }
   http.addHeader("Authorization", String("Bearer ") + DEVICE_TOKEN);
   http.addHeader("Content-Type", "application/json");
-  auto sent = millis();
+  const auto sent = millis();
+  // Let HTTPClient parse origins with an explicit port or path.
+  static const String host = String(API_ORIGIN).substring(8);
+  if (!tls.connected() && host.indexOf(':') < 0 && host.indexOf('/') < 0 &&
+      !tls.connect(host.c_str(), 443, 4000)) {
+    Serial.printf("TLS failed after %lu ms RSSI=%d\n", millis()-sent, int(WiFi.RSSI()));
+    http.end();
+    tls.stop();
+    delay(500);
+    return;
+  }
+  const auto tlsMs = millis()-sent;
   int code = http.POST(data);
   uint32_t headersMs = millis() - sent;
   JsonDocument reply;
@@ -409,7 +447,7 @@ void loop() {
   const uint32_t elapsed = millis() - sent;
   static int previous = 0;
   if (!success || code != previous || elapsed > 1000)
-    Serial.printf("Web sync: HTTP=%d valid=%d headers=%lu time=%lu ms RSSI=%d\n", code, success, (unsigned long)headersMs, (unsigned long)elapsed, int(WiFi.RSSI()));
+    Serial.printf("Web sync: HTTP=%d valid=%d tls=%lu headers=%lu total=%lu ms RSSI=%d\n", code, success, tlsMs, (unsigned long)(headersMs-tlsMs), (unsigned long)elapsed, int(WiFi.RSSI()));
   previous = success ? code : 0;
   http.end();
   // The installation's uplink stalls after several exchanges on one socket.
