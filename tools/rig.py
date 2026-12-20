@@ -36,8 +36,9 @@ part('railDark',s+'Manifold_Body-assembled',38,114,0)
 for n,p,x,y,z in [('core','Control',72.7,53.2,89),('rail','Manifold',33.7,109.2,26)]:
     for col,src in [('White','White'),('Ink','Black_ink'),('Orange','Orange_ink')]:
         part(n+'Lid'+col,s+p+'_Lid_'+src,x,y,z)
-part('pumpDark',s+'Pump_Shell-assembled',22.6,22.6,0)
-part('pumpWhite',s+'Pump_Cap-assembled',22.6,22.6,54)
+for path in sorted(Path("build/pump").resolve().glob("*.stl")):
+    part("pump"+path.stem,str(path.with_suffix("")),0,0,0)
+assert any(n["name"]=="pumpBlue" for n in doc["nodes"]), "Run Blender with tools/pump.py first"
 for col,src in [('Dark','chassis'),('Steel','base'),('Ink','screws')]:
     part('drive'+col,r+'Iron/mesh/Valve_'+src,3,12,0)
 for l in 'ABCDE':

@@ -17,7 +17,7 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
     map.rotation = Math.PI / 2;
   }
   const table = new T.Mesh(
-    new T.PlaneGeometry(2400, 1800),
+    new T.BoxGeometry(2180, 30, 628),
     new T.MeshStandardMaterial({
       map: oak,
       color: 0xfff8ee,
@@ -33,9 +33,12 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.245,.132,.071), .35);`,
     );
   };
-  table.rotation.x = -Math.PI / 2;
-  table.position.z = 475;
-  table.receiveShadow = true;
+  table.position.set(220, -15, -28);
+  const desk = new T.Mesh(new T.BoxGeometry(2300, 44, 1030), table.material);
+  desk.position.set(120, -562, 110);
+  desk.receiveShadow = true;
+  scene.add(desk);
+  table.castShadow = table.receiveShadow = true;
   scene.add(table);
   const batches = new Map<number, T.BufferGeometry[]>();
   function put(
@@ -73,9 +76,8 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   const plaster = 0xbda589,
     timber = 0x70442d,
     trim = 0x352b24;
-  box(0, 300, -450, 3200, 2100, 40, plaster);
-  box(0, -21, 165, 2100, 40, 1210, timber);
-  box(0, 8, -422, 2100, 16, 14, timber);
+  box(0, 300, -450, 7600, 5900, 40, plaster);
+
   // Deep window reveal and venetian blinds.
   const glass = new T.Mesh(
     new T.PlaneGeometry(900, 750),
@@ -220,10 +222,134 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
       );
     }
   }
-  plant(-405, 0, -220, 1.15, 0xa34c2c);
-  plant(475, 0, -95, 1.2, 0xdfc9a6);
+  for (let i = 0; i < 5; i++)
+    plant(
+      400 + 186 * i,
+      0,
+      -55,
+      0.76,
+      [0xe4d7c1, 0x383123, 0xb05c34, 0xe0d1b7, 0xd3b588][i],
+    );
   plant(81, 224, -367, 0.45, 0xaba795);
-  plant(-576, 0, 125, 1.52, 0xe1cead);
+  for (const x of [-800, -420, 530, 1130]) {
+    box(x, -110, -390, 28, 200, 78, trim);
+    box(x, -40, -180, 28, 20, 440, trim);
+    put(new T.BoxGeometry(21, 22, 285), trim, x, -118, -254, -0.61);
+  }
+  for (const x of [-840, 1080]) {
+    box(x, -912, 145, 68, 660, 62, trim, 6);
+    box(x, -1232, 145, 74, 32, 707, trim, 7);
+  }
+  box(120, -1260, 130, 7200, 16, 5800, timber);
+  box(120, -607, 105, 2000, 46, 78, trim);
+  // Workstation below the watering shelf.
+  box(24, -286, -121, 626, 365, 34, 0x201e1d, 12);
+  box(24, -286, -102, 609, 346, 5, 0x182426, 3);
+  const display = document.createElement("canvas");
+  display.width = 1024;
+  display.height = 576;
+  const screen = display.getContext("2d")!;
+  const sky = screen.createLinearGradient(0, 0, 0, 576);
+  sky.addColorStop(0, "#172538");
+  sky.addColorStop(0.62, "#da8150");
+  sky.addColorStop(1, "#f6ac61");
+  screen.fillStyle = sky;
+  screen.fillRect(0, 0, 1024, 576);
+  screen.fillStyle = "#ffdfa0";
+  screen.beginPath();
+  screen.arc(704, 260, 75, 0, 2 * Math.PI);
+  screen.fill();
+  for (let i = 0; i < 6; i++) {
+    screen.fillStyle = [
+      "#995542",
+      "#83473e",
+      "#633c3a",
+      "#402f33",
+      "#23212b",
+      "#171922",
+    ][i];
+    screen.beginPath();
+    screen.moveTo(0, 576);
+    for (let x = 0; x <= 1024; x += 2) {
+      screen.lineTo(
+        x,
+        287 +
+          45 * i +
+          Math.sin(x * 0.008 + i * 3) * 32 +
+          Math.sin(x * 0.021 + i) * 11 +
+          rnd() * 3,
+      );
+    }
+    screen.lineTo(1024, 576);
+    screen.fill();
+  }
+  const wallpaper = new T.CanvasTexture(display);
+  wallpaper.colorSpace = T.SRGBColorSpace;
+  const monitor = new T.Mesh(
+    new T.PlaneGeometry(604, 340),
+    new T.MeshBasicMaterial({
+      map: wallpaper,
+      color: 0xaaa7ac,
+      toneMapped: false,
+    }),
+  );
+  monitor.position.set(24, -286, -98);
+  scene.add(monitor);
+  box(24, -448, -154, 77, 180, 27, trim);
+  box(24, -533, -112, 215, 14, 134, trim, 7);
+  box(10, -537, 328, 825, 6, 325, 0x354339, 3);
+  box(-30, -524, 335, 408, 20, 139, 0x232321, 7);
+  for (let j = 0; j < 5; j++)
+    for (let k = 0; k < 16; k++) {
+      if (j === 4 && k > 4 && k < 11) continue;
+      const space = j === 4 && k === 4;
+      box(
+        -217 + 25 * k + (space ? 75 : 0),
+        -510,
+        286 + 24 * j,
+        space ? 172 : 22,
+        12,
+        21,
+        k === 15 && j === 0
+          ? 0xff591e
+          : j === 0 || k === 0
+            ? 0x88837a
+            : 0xded6c7,
+        3,
+      );
+    }
+  box(303, -519, 333, 76, 40, 117, 0xe4dfd4, 19);
+  box(303, -499, 310, 2, 1, 32, 0x635957);
+  box(303, -498, 312, 7, 6, 16, 0x4a4643, 2);
+  box(303, -503, 332, 60, 1, 1, 0x44413a);
+  for (let i = 0; i < 3; i++)
+    box(
+      -528,
+      -530 + 13 * i,
+      322,
+      170,
+      13,
+      241,
+      [0xb7581d, 0xe7dfcc, 0x393c38][i],
+      3,
+    );
+  put(new T.CylinderGeometry(43, 39, 92, 64), 0xf4efe2, 588, -494, 228);
+  put(new T.CylinderGeometry(39, 39, 2, 64), 0x391c0e, 588, -447, 228);
+  put(new T.TorusGeometry(26, 5, 12, 42), 0xf4efe2, 632, -494, 228);
+  put(new T.CylinderGeometry(72, 76, 14, 48), trim, 758, -533, -86);
+  box(758, -365, -86, 14, 340, 14, trim);
+  box(655, -200, -86, 220, 12, 14, trim);
+  put(new T.CylinderGeometry(24, 70, 73, 48), trim, 550, -228, -86);
+  const lamp = new T.PointLight(0xffba62, 175000, 665);
+  lamp.position.set(550, -272, -86);
+  scene.add(lamp);
+  const bulb = new T.Mesh(
+    new T.CircleGeometry(64, 48),
+    new T.MeshBasicMaterial({ color: 0xffefb3 }),
+  );
+  bulb.rotation.x = Math.PI / 2;
+  bulb.position.set(550, -265, -86);
+  scene.add(bulb);
   for (const [color, list] of batches) {
     const geo = mergeGeometries(list);
     const obj = new T.Mesh(
@@ -244,7 +370,7 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   ctx.filter = "blur(9px)";
   ctx.fillRect(16, 16, 96, 96);
   const shadow = new T.CanvasTexture(c);
-  function shade(x: number, z: number, w: number, d: number) {
+  function shade(x: number, z: number, w: number, d: number, y = 0) {
     const m = new T.Mesh(
       new T.PlaneGeometry(w * 1.5, d * 1.5),
       new T.MeshBasicMaterial({
@@ -254,27 +380,30 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
         depthWrite: false,
       }),
     );
-    m.position.set(x, 0.3, z);
+    m.position.set(x, y + 0.3, z);
     m.rotation.x = -Math.PI / 2;
     scene.add(m);
   }
-  shade(-218, -105, 162, 123);
-  shade(218, -105, 130, 116);
-  shade(0, -104, 72, 72);
-  shade(0, 49, 296, 75);
-  for (let i = -2; i <= 2; i++) shade(i * 134, 237, 108, 80);
-  shade(-405, -220, 146, 146);
-  shade(475, -95, 144, 144);
+  shade(-720, 55, 162, 123);
+  shade(-725, 245, 186, 164, -540);
+  shade(-565, -195, 121, 61);
+  shade(-100, 221, 296, 75);
+  for (let i = 0; i < 5; i++) {
+    shade(210 - 155 * i, 0, 80, 108);
+    shade(400 + 186 * i, -55, 86, 86);
+  }
+  shade(-30, 335, 420, 140, -533);
+  shade(588, 228, 93, 93, -540);
   const sun = new T.DirectionalLight(0xffdfab, 3.15);
-  sun.position.set(-330, 710, -205);
+  sun.position.set(-1200, 1450, 435);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -660,
-    right: 660,
-    top: 670,
-    bottom: -670,
+    left: -1330,
+    right: 1330,
+    top: 1120,
+    bottom: -1120,
     near: 30,
-    far: 1850,
+    far: 3700,
   });
   const resolution = window.innerWidth < 720 ? 1024 : 2048;
   sun.shadow.mapSize.set(resolution, resolution);
@@ -288,6 +417,7 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   scene.add(sun, fill, glow, new T.HemisphereLight(0xfff3e2, 0xd9b69b, 1.68));
   scene.background = new T.Color(0xb59a79);
   return () => {
+    wallpaper.dispose();
     shadow.dispose();
     oak.dispose();
     grain.dispose();

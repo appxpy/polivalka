@@ -1,3 +1,4 @@
+import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { furnish } from "./Room";
 import { ChevronLeft, ChevronRight, Scan, Tags, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -8,11 +9,11 @@ import type { State } from "../../shared/api";
 import gsap from "gsap";
 const letters = "ABCDE";
 const positions = [
-  [-218, -105],
-  [0, -104],
-  [218, -105],
-  [0, 49],
-  ...Array.from(letters, (_, i) => [(i - 2) * 134, 237]),
+  [-720, 55],
+  [-565, -195],
+  [-725, 245],
+  [-100, 221],
+  ...Array.from(letters, (_, i) => [210 - 155 * i, 0]),
 ];
 function mount(
   host: HTMLDivElement,
@@ -32,9 +33,11 @@ function mount(
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(40, 1, 5, 3800);
+    camera = new T.PerspectiveCamera(40, 1, 3, 11000);
   const palette: Record<string, number> = {
     White: 0xfaf9f2,
+    Blue: 0x235699,
+    Ivory: 0xf4e7cd,
     Steel: 0x686970,
     Dark: 0x303239,
     Ink: 0x111215,
@@ -59,8 +62,8 @@ function mount(
       geo,
       new T.MeshStandardMaterial({
         color: palette[col],
-        flatShading: true,
-        roughness: 0.58,
+        flatShading: !geo.getAttribute("normal"),
+        roughness: col === "Blue" ? 0.27 : 0.52,
         metalness: col === "Steel" ? 0.5 : 0.04,
       }),
     );
@@ -79,16 +82,26 @@ function mount(
         ) ||
         (i >= 4 && name.startsWith("drive"))
       )
-        add(g, (child as T.Mesh).geometry, color);
+        add(
+          g,
+          name === "pumpBlue" || name === "pumpIvory"
+            ? toCreasedNormals((child as T.Mesh).geometry, Math.PI / 4)
+            : (child as T.Mesh).geometry,
+          color,
+        );
     });
   }
-  groups[3].rotation.y = Math.PI / 2;
+
   groups[3].scale.z = 1.32;
   groups.slice(4).forEach((g) => {
     g.scale.setScalar(1.16);
     g.position.y = 33;
   });
-  groups[1].scale.setScalar(1.48);
+  groups[1].scale.setScalar(1.28);
+  groups[2].position.y = -540;
+  groups[2].scale.set(1.4, 1.74, 1.42);
+  groups[3].rotation.y = -Math.PI / 2;
+  for (const g of groups.slice(4)) g.rotation.y = -Math.PI / 2;
   const box = (
     i: number,
     w: number,
@@ -104,7 +117,7 @@ function mount(
   add(groups[2], new T.CylinderGeometry(17, 17, 9, 48), "Orange", 32, 122, 21);
   box(2, 74, 6, 13, "Dark", 121).position.z = -18;
   box(0, 136, 62, 3, "Dark", 47).position.z = 55;
-  box(1, 35, 5, 35, "Orange", 62);
+
   // Service cap, moulded ribs and grip on the reservoir.
   for (let n = 0; n < 30; n++) {
     const angle = (n * Math.PI) / 15;
@@ -123,75 +136,146 @@ function mount(
   const hose = (points: number[][], r: number, color: number) => {
     const geo = new T.TubeGeometry(
       new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
-      56,
+      color === 0x999b9c ? 360 : 132,
       r,
-      10,
+      16,
       false,
     );
     const tube = new T.Mesh(
       geo,
       new T.MeshStandardMaterial({
-        color: color === 0x999b9c ? 0xeadec7 : color,
-        roughness: 0.24,
+        color: color === 0x999b9c ? 0xc4dee4 : color,
+        roughness: 0.19,
         transparent: color === 0x999b9c,
-        opacity: 0.76,
+        depthWrite: color !== 0x999b9c,
+        side: color === 0x999b9c ? T.DoubleSide : T.FrontSide,
+        opacity: color === 0x999b9c ? 0.58 : 1,
       }),
     );
+    if (color === 0x999b9c) {
+      tube.material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+          float rim = pow(1.0 - abs(dot(normal,normalize(vViewPosition))),2.0);
+          outgoingLight += vec3(0.19,0.21,0.22)*rim;
+          diffuseColor.a=0.34+0.61*rim;
+          #include <opaque_fragment>`,
+        );
+      };
+    }
     tube.castShadow = true;
     scene.add(tube);
     return tube;
   };
+  for (const side of [-1, 1]) {
+    const collar = add(
+      groups[1],
+      new T.CylinderGeometry(4.1, 4.25, 4, 40),
+      "Steel",
+      -33,
+      52,
+      16.5 * side,
+    );
+    collar.material.roughness = 0.33;
+  }
+  const silicone = 0x999b9c;
+  // Ports in pump-local coordinates are (-33, 55, +/-16.5) mm before scaling.
   hose(
     [
-      [160, 38, -90],
-      [106, 12, -80],
-      [76, 10, -103],
-      [27, 37, -105],
+      [-607.24, 66, -216.12],
+      [-607.24, 80, -216.12],
+      [-610, 99, -217],
+      [-629, 106, -222],
+      [-710, 16, -244],
+      [-855, 8, -213],
+      [-893, 0, -176],
+      [-904, -81, -92],
+      [-877, -264, 108],
+      [-782, -270, 243],
+      [-765, -335, 255],
     ],
-    4,
-    0x999b9c,
+    3.35,
+    silicone,
   );
   hose(
     [
-      [0, 32, -76],
-      [0, 13, -42],
-      [0, 12, 16],
+      [-607.24, 66, -173.88],
+      [-607.24, 80, -173.88],
+      [-610, 96, -161],
+      [-628, 94, -139],
+      [-634, 43, -98],
+      [-576, 27, -45],
+      [-561, 4, 117],
+      [-482, 4, 211],
+      [-333, 6, 221],
+      [-245, 17, 221],
     ],
-    4,
-    0x999b9c,
+    3.35,
+    silicone,
   );
-  hose(
-    [
-      [-147, 37, -105],
-      [-100, 7, -110],
-      [-68, 5, -145],
-      [0, 45, -130],
-    ],
-    2,
-    0x292927,
-  );
+  for (let k = 0; k < 2; k++)
+    hose(
+      [
+        [-707 + k * 5, 43, 0],
+        [-706 + k * 5, 28, -36],
+        [-687, 4 + k * 2, -146],
+        [-637, 4 + k * 2, -264],
+        [-509, 4 + k * 2, -264],
+        [-489, 12 + k * 2, -222],
+        [-506, 28 + k * 3, -195],
+      ],
+      1.5,
+      k ? 0x972619 : 0x242022,
+    );
   groups.slice(4).forEach((g, i) => {
     const x = g.position.x;
     hose(
       [
-        [x * 0.5, 16, 82],
-        [x * 0.68, 7, 113],
-        [x, 12, 145],
-        [x, 43, 207],
+        [-100 + (2 - i) * 54, 15, 185],
+        [-100 + (2 - i) * 58, 12, 154],
+        [x - (2 - i) * 23, 5, 98],
+        [x, 12, 77],
+        [x, 44, 49],
       ],
-      3.6,
-      0x999b9c,
+      3.35,
+      silicone,
     );
+    // Separate signal, power and ground along the back edge.
+    const lane = -120 + i * 7;
+    for (let k = 0; k < 3; k++) {
+      const h = 3 + k * 2.1;
+      hose(
+        [
+          [-643, 42 + k * 2, 38 + i * 4],
+          [-610, 31 + k * 2, 32 + i * 5],
+          [-614, h, -57 + i * 4],
+          [-571, h, lane],
+          [-494, h, lane],
+          [x - 40, h, lane],
+          [x - 12, h, lane + 14],
+          [x, h + 9, -71],
+          [x, 23 + k * 2, -49],
+        ],
+        1.03,
+        [0x3d271e, 0xad2713, 0xe96e1e][k],
+      );
+    }
+    const pot = 400 + i * 186;
     hose(
       [
-        [-215 + i * 9, 46, -50],
-        [-201 + i * 8, 4, -10],
-        [-184 + i * 5, 4, 93],
-        [x - 37, 3, 146],
-        [x - 26, 19, 209],
+        [x, 45, -49],
+        [x + 4, 21, -79],
+        [x + 34, 12, -168 + i * 9],
+        [x + 120, 4, -242 + i * 12],
+        [pot - 100, 4, -242 + i * 12],
+        [pot - 39, 21, -190],
+        [pot - 28, 110, -123],
+        [pot - 31, 120, -80],
+        [pot - 24, 87, -59],
       ],
-      1.65,
-      0x393839,
+      2.9,
+      silicone,
     );
   });
   let frame = 0,
@@ -210,17 +294,25 @@ function mount(
       pose.span /
       (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     const { x, y, z, angle, tilt } = pose;
+    // Keep the lens ahead of the shelf edge when passing between levels.
+    const lensY = y + distance * Math.sin(tilt);
+    const clearance = 1 - T.MathUtils.smoothstep(Math.abs(lensY), 45, 195);
     camera.position.set(
       x + distance * Math.cos(tilt) * Math.sin(angle),
-      y + distance * Math.sin(tilt),
-      z + distance * Math.cos(tilt) * Math.cos(angle),
+      lensY,
+      Math.max(
+        z + distance * Math.cos(tilt) * Math.cos(angle),
+        -350 + clearance * 860,
+      ),
     );
     camera.lookAt(x, y, z);
     camera.updateMatrixWorld();
     host.querySelectorAll<HTMLButtonElement>(".hotspot").forEach((el, i) => {
       const [px, pz] = positions[i];
-      anchor.set(px, [97, 98, 127, 35][i] ?? 77, pz).project(camera);
-      el.style.left = (1 + anchor.x) * 50 + "%";
+      anchor.set(px, [97, 72, -326, 35][i] ?? 77, pz).project(camera);
+      const pos = ((1 + anchor.x) * w) / 2;
+      const margin = el.offsetWidth / 2 + 5;
+      el.style.left = Math.max(margin, Math.min(w - margin, pos)) + "px";
       el.style.top = (1 - anchor.y) * 50 + "%";
     });
     renderer.render(scene, camera);
@@ -238,19 +330,24 @@ function mount(
     focus = i;
     const aspect = host.clientWidth / Math.max(1, host.clientHeight);
     const compact = aspect < 0.9;
-    const [x, z] = positions[i] ?? [0, compact ? 70 : 46];
+    const [x, z] = positions[i] ?? [compact ? -250 : 40, 62];
     const span =
       i < 0
-        ? Math.max(compact ? 840 : 998, aspect * 604)
-        : Math.max(i === 3 ? 440 : 284, aspect * (i === 3 ? 306 : 244));
-    const tilt = i < 0 ? (compact ? 1.07 : 0.54) : i === 3 ? 0.85 : 0.62;
+        ? Math.max(compact ? 1330 : 1970, aspect * 990)
+        : Math.max(
+            i === 2 ? 425 : i === 3 ? 440 : 260,
+            aspect * (i === 2 ? 405 : i === 3 ? 306 : 224),
+          );
+    const tilt =
+      i < 0 ? (compact ? 0.63 : 0.425) : i === 2 ? 0.18 : i === 3 ? 0.88 : 0.68;
     gsap.to(pose, {
       x,
       z,
       span,
       tilt,
-      y: i < 0 ? 40 : ([44, 46, 55, 18][i] ?? 35),
-      angle: i < 0 ? 0.04 : i === 3 ? 0.1 : x > 0 ? -0.34 : 0.34,
+      y: i < 0 ? -130 : ([44, 36, -435, 18][i] ?? 35),
+      angle:
+        i < 0 ? 0.095 : i === 1 ? -0.38 : i === 3 ? 0.1 : x > 0 ? -0.34 : 0.34,
       overwrite: true,
       duration: animate && !reduced ? 0.84 : 0,
       ease: "power3.inOut",
@@ -333,7 +430,7 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
     let dead = false,
       rig: ReturnType<typeof mount> | undefined;
     new GLTFLoader()
-      .loadAsync("/rig.glb")
+      .loadAsync("/rig.glb?v=film2")
       .then((asset) => {
         if (dead) return;
         rig = mount(root.current!, asset.scene, select);
