@@ -1,3 +1,5 @@
+import { furnish } from "./Room";
+import { ChevronLeft, ChevronRight, Scan, Tags, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -12,50 +14,25 @@ const positions = [
   [0, 49],
   ...Array.from(letters, (_, i) => [(i - 2) * 134, 237]),
 ];
-const labels = [
-  [-218, -230],
-  [0, -230],
-  [218, -230],
-  [0, -39],
-  ...Array.from(letters, (_, i) => [(i - 2) * 134, 89]),
-];
 function mount(
   host: HTMLDivElement,
   model: T.Group,
   choose: (n: number) => void,
 ) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio, window.innerWidth < 720 ? 1.6 : 2),
+  );
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const canvas = renderer.domElement;
   host.insertBefore(canvas, host.firstChild);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-360, 360, 260, -260, 1, 2000);
-  camera.position.set(0, 840, 543);
-  camera.lookAt(0, 0, 0);
-  const sun = new T.DirectionalLight(0xfff3dd, 1.95);
-  sun.position.set(-320, 620, 160);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, {
-    left: -450,
-    right: 450,
-    top: 450,
-    bottom: -450,
-    near: 5,
-    far: 1350,
-  });
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.normalBias = 0.7;
-  sun.shadow.bias = -0.0002;
-  scene.add(sun, new T.HemisphereLight(0xfffaff, 0xe3d8cf, 1.6));
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(1600, 1600),
-    new T.ShadowMaterial({ opacity: 0.21 }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
+    camera = new T.PerspectiveCamera(40, 1, 5, 3800);
   const palette: Record<string, number> = {
     White: 0xfaf9f2,
     Steel: 0x686970,
@@ -128,6 +105,21 @@ function mount(
   box(2, 74, 6, 13, "Dark", 121).position.z = -18;
   box(0, 136, 62, 3, "Dark", 47).position.z = 55;
   box(1, 35, 5, 35, "Orange", 62);
+  // Service cap, moulded ribs and grip on the reservoir.
+  for (let n = 0; n < 30; n++) {
+    const angle = (n * Math.PI) / 15;
+    const rib = add(
+      groups[2],
+      new T.BoxGeometry(1.5, 7, 1.7),
+      "Orange",
+      32 + 17 * Math.sin(angle),
+      122,
+      21 + 17 * Math.cos(angle),
+    );
+    rib.rotation.y = angle;
+  }
+  for (let j = 0; j < 3; j++)
+    box(2, 30, 1.7, 2, "Ink", 119, 0.5).position.set(-35, 119, 14 + j * 5);
   const hose = (points: number[][], r: number, color: number) => {
     const geo = new T.TubeGeometry(
       new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p))),
@@ -138,7 +130,12 @@ function mount(
     );
     const tube = new T.Mesh(
       geo,
-      new T.MeshStandardMaterial({ color, roughness: 0.34 }),
+      new T.MeshStandardMaterial({
+        color: color === 0x999b9c ? 0xeadec7 : color,
+        roughness: 0.24,
+        transparent: color === 0x999b9c,
+        opacity: 0.76,
+      }),
     );
     tube.castShadow = true;
     scene.add(tube);
@@ -197,21 +194,102 @@ function mount(
       0x393839,
     );
   });
-  let frame = 0;
-  const render = () => {
-    if (!frame)
+  let frame = 0,
+    disposed = false,
+    focus = -1;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pose = { x: 0, y: 35, z: 18, angle: 0.08, tilt: 0.54, span: 780 };
+  const anchor = new T.Vector3();
+  function project() {
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const distance =
+      pose.span /
+      (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+    const { x, y, z, angle, tilt } = pose;
+    camera.position.set(
+      x + distance * Math.cos(tilt) * Math.sin(angle),
+      y + distance * Math.sin(tilt),
+      z + distance * Math.cos(tilt) * Math.cos(angle),
+    );
+    camera.lookAt(x, y, z);
+    camera.updateMatrixWorld();
+    host.querySelectorAll<HTMLButtonElement>(".hotspot").forEach((el, i) => {
+      const [px, pz] = positions[i];
+      anchor.set(px, [97, 98, 127, 35][i] ?? 77, pz).project(camera);
+      el.style.left = (1 + anchor.x) * 50 + "%";
+      el.style.top = (1 - anchor.y) * 50 + "%";
+    });
+    renderer.render(scene, camera);
+  }
+  function render() {
+    if (!frame && !disposed)
       frame = requestAnimationFrame(() => {
         frame = 0;
-        renderer.render(scene, camera);
+        project();
       });
-  };
+  }
+  canvas.addEventListener("webglcontextrestored", render);
+  const cleanRoom = furnish(scene, render);
+  function aim(i: number, animate = true) {
+    focus = i;
+    const aspect = host.clientWidth / Math.max(1, host.clientHeight);
+    const compact = aspect < 0.9;
+    const [x, z] = positions[i] ?? [0, compact ? 70 : 46];
+    const span =
+      i < 0
+        ? Math.max(compact ? 840 : 998, aspect * 604)
+        : Math.max(i === 3 ? 440 : 284, aspect * (i === 3 ? 306 : 244));
+    const tilt = i < 0 ? (compact ? 1.07 : 0.54) : i === 3 ? 0.85 : 0.62;
+    gsap.to(pose, {
+      x,
+      z,
+      span,
+      tilt,
+      y: i < 0 ? 40 : ([44, 46, 55, 18][i] ?? 35),
+      angle: i < 0 ? 0.04 : i === 3 ? 0.1 : x > 0 ? -0.34 : 0.34,
+      overwrite: true,
+      duration: animate && !reduced ? 0.84 : 0,
+      ease: "power3.inOut",
+      onUpdate: render,
+    });
+    render();
+  }
   const resize = new ResizeObserver(() => {
     renderer.setSize(host.clientWidth, host.clientHeight, false);
-    render();
+    aim(focus, false);
   });
   resize.observe(host);
+  let drag: number | undefined,
+    start = 0,
+    moved = false;
+  canvas.onpointerdown = (e) => {
+    drag = e.clientX;
+    start = pose.angle;
+    moved = false;
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove = (e) => {
+    if (drag === undefined) return;
+    const delta = e.clientX - drag;
+    if (Math.abs(delta) > 4) {
+      gsap.killTweensOf(pose);
+      moved = true;
+    }
+    if (!moved) return;
+    const limit = focus < 0 ? 0.19 : 0.85;
+    pose.angle = T.MathUtils.clamp(start - delta * 0.004, -limit, limit);
+    render();
+  };
+  canvas.onlostpointercapture = () => {
+    drag = undefined;
+  };
   const ray = new T.Raycaster();
   canvas.onclick = (e) => {
+    if (moved) return;
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(
       new T.Vector2(
@@ -223,37 +301,22 @@ function mount(
     const hit = ray.intersectObjects(groups, true)[0];
     if (hit) choose(hit.object.parent!.userData.index);
   };
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   return {
-    update(selected: number, on: boolean[]) {
-      groups.forEach((g, i) => {
-        g.children.forEach((child) => {
-          const mat = (
-            child as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
-          ).material;
-          mat.emissive.setHex(on[i] ? 0x431400 : 0);
-        });
-        gsap.to(g.position, {
-          y: (i >= 4 ? 33 : 0) + (selected === i ? 15 : 0),
-          duration: reduced ? 0 : 0.36,
-          ease: "power2.out",
-          overwrite: true,
-          onUpdate: render,
-        });
-      });
-      render();
-    },
+    aim,
     dispose() {
+      disposed = true;
       resize.disconnect();
       cancelAnimationFrame(frame);
-      groups.forEach((g) => gsap.killTweensOf(g.position));
+      gsap.killTweensOf(pose);
+      canvas.removeEventListener("webglcontextrestored", render);
+      cleanRoom();
       scene.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.geometry.dispose();
           o.material.dispose();
         }
       });
-      sun.shadow.dispose();
+
       renderer.dispose();
       canvas.remove();
     },
@@ -263,7 +326,8 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
   const root = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ReturnType<typeof mount>>(),
     [failed, fail] = useState(false),
-    [selected, select] = useState(0);
+    [selected, select] = useState(-1),
+    [pins, togglePins] = useState(true);
   const d = s.device;
   useEffect(() => {
     let dead = false,
@@ -290,15 +354,24 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
     false,
     ...Array.from(letters, (_, i) => !!(s.online && d.servos?.[i]?.pwm)),
   ];
-  const mask = active.map(Number).join("");
-  useEffect(
-    () =>
-      view?.update(
-        selected,
-        Array.from(mask, (x) => x === "1"),
-      ),
-    [view, selected, mask],
-  );
+  useEffect(() => {
+    view?.aim(selected);
+  }, [view, selected]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        document.querySelector("dialog[open]") ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      if (e.key === "Escape") select(-1);
+      if (e.key === "ArrowRight") select((n) => (n + 1) % 9);
+      if (e.key === "ArrowLeft") select((n) => (n <= 0 ? 8 : n - 1));
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const rows = [
     [
       "Контроллер",
@@ -348,22 +421,25 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
       ];
     }),
   ];
-  if (failed) return <p>3D недоступно. Показания приведены ниже.</p>;
+  const caption = rows[selected];
   return (
     <div className="pv-rig">
       <div className="pv-map" ref={root}>
         {!view ? (
-          <span>Загрузка макета…</span>
+          <span className="load-room">
+            {failed
+              ? "3D недоступно. Открой показания системы."
+              : "Загрузка комнаты…"}
+          </span>
         ) : (
           rows.map(([title, value], i) => (
             <button
+              type="button"
+              className="hotspot"
               key={i}
-              aria-pressed={selected === i}
+              hidden={!pins || selected !== -1}
               data-on={active[i]}
-              style={{
-                left: (labels[i][0] + 360) / 7.2 + "%",
-                top: (labels[i][1] + 260) / 5.2 + "%",
-              }}
+              aria-label={title + " · " + value}
               onClick={() => select(i)}
             >
               <strong>
@@ -381,10 +457,65 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
           ))
         )}
       </div>
-      <div className="pv-reading">
-        <b>{rows[selected][0]}</b>
-        <span>{rows[selected][2]}</span>
-      </div>
+      {view && (
+        <div className="room-dock">
+          <div className="pv-reading" aria-live="polite">
+            <b>{caption ? caption[0] : "Вся система"}</b>
+            <span>
+              {caption
+                ? s.online || selected === 3
+                  ? caption[1] + " · " + caption[2]
+                  : "Нет связи · данные устарели"
+                : "Выбери компонент или потяни сцену"}
+            </span>
+          </div>
+          <div className="room-controls">
+            <button
+              title="Предыдущий компонент"
+              aria-label="Предыдущий компонент"
+              onClick={() => select((n) => (n <= 0 ? 8 : n - 1))}
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              title="Общий вид"
+              aria-label="Общий вид"
+              aria-pressed={selected === -1}
+              onClick={() => {
+                select(-1);
+                view.aim(-1);
+              }}
+            >
+              <Scan />
+            </button>
+            <button
+              title="Следующий компонент"
+              aria-label="Следующий компонент"
+              onClick={() => select((n) => (n + 1) % 9)}
+            >
+              <ChevronRight />
+            </button>
+            {selected === -1 ? (
+              <button
+                title="Подписи"
+                aria-label="Подписи"
+                aria-pressed={pins}
+                onClick={() => togglePins(!pins)}
+              >
+                <Tags size={19} />
+              </button>
+            ) : (
+              <button
+                title="Сбросить ракурс"
+                aria-label="Сбросить ракурс"
+                onClick={() => view.aim(selected)}
+              >
+                <RotateCcw size={19} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

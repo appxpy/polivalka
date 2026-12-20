@@ -344,7 +344,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
     </button>
   );
   return (
-    <div className="pv" ref={root}>
+    <div className={page === 3 ? "pv pv-room" : "pv"} ref={root}>
       <header className="pv-header">
         <button className="pv-brand" onClick={() => navigate(0)}>
           <img src="/mark.svg" alt="" />
@@ -381,7 +381,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
         </div>
       </header>
       {!panel && notice}
-      {status && (
+      {status && !(page === 3 && !s.online) && (
         <div className="pv-alert">
           <div>
             <strong>{status}</strong>

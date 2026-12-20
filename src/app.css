@@ -51,7 +51,7 @@ body:has(.pv) {
   cursor: not-allowed;
   opacity: 0.48;
 }
-.pv button:not(:disabled):active {
+.pv button:not(:disabled, .hotspot):active {
   transform: scale(0.98);
 }
 .pv :focus-visible {
@@ -998,110 +998,383 @@ body:has(.pv) {
     gap: 8px;
   }
 }
-.pv-rig {
-  margin: 0 0 36px;
-  background-color: #eee9df;
-  background-image: radial-gradient(#cec8bd 0.8px, transparent 1px);
-  background-size: 18px 18px;
-  border-radius: 22px;
-  overflow: hidden;
+.pv-history .pv-between {
+  flex-wrap: wrap;
+  gap: 12px;
 }
-.pv-map {
-  aspect-ratio: 720/520;
+.pv-history .pv-between h2 {
+  white-space: nowrap;
+  flex: none;
+}
+.pv-history select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.pv-room {
   position: relative;
-  margin: auto;
-  max-width: 900px;
-  display: grid;
-  place-items: center;
+  isolation: isolate;
+  width: 100%;
+  min-height: 100dvh;
+  padding: 0 3vw;
+  color: white;
+  background: #453529;
 }
+.pv-room .pv-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.pv-room .pv-header {
+  height: 76px;
+  border-color: #ffffff36;
+}
+.pv-room .pv-header nav [aria-current]:after {
+  bottom: 0;
+}
+.pv-room .pv-alert,
+.pv-room .pv-run,
+.pv-room .pv-error,
+.pv-room .pv-note,
+.pv-room dialog {
+  color: var(--ink);
+}
+.pv-room .pv-run {
+  max-width: 680px;
+  max-height: 44dvh;
+}
+.pv-room .pv-alert {
+  max-width: 610px;
+}
+.room-shell,
+.pv-rig,
+.pv-map,
 .pv-map canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  position: absolute;
-  cursor: pointer;
+  overflow: hidden;
 }
-.pv .pv-map button {
+.pv-map canvas {
+  cursor: grab;
+  touch-action: none;
+}
+.pv-map canvas:active {
+  cursor: grabbing;
+}
+.pv-map:after {
+  content: "";
   position: absolute;
-  transform: translate(-50%, -50%);
-  background: var(--paper);
-  flex-direction: column;
-  align-items: start;
-  gap: 1px;
-  min-height: 0;
-  padding: 5px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#110c09bf, transparent 27%, transparent 74%, #160f0aaa),
+    radial-gradient(ellipse at center, transparent 54%, #1e120b55);
+}
+.room-hud,
+.room-dock {
+  position: absolute;
+  left: 3vw;
+  right: 3vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 1;
+  pointer-events: none;
+}
+.room-hud {
+  top: 94px;
+  text-shadow: 0 1px 5px #321a0e;
+}
+.room-hud .pv-ping,
+.room-hud .pv-beat {
+  color: white;
+}
+.room-hud .pv-status {
+  font-size: 17px;
+}
+.room-hud .pv-status i:not(.muted) {
+  background: #71f598;
+}
+.room-hud .pv-beat {
+  font-size: 12px;
+}
+.pv .room-stats,
+.room-controls,
+.pv .hotspot,
+.load-room {
+  color: white;
+  background: #201b16c9;
+  backdrop-filter: blur(16px);
+  border: 1px solid #ffffff44;
+  box-shadow: 0 4px 18px #1c0a001c;
+  pointer-events: auto;
+}
+.pv .room-stats {
+  font-weight: 650;
+  gap: 8px;
+  border-radius: 24px;
+  padding: 0 17px;
   font-size: 14px;
-  max-width: 18%;
 }
-.pv-map button:after {
+.pv .hotspot {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 23px));
+  display: grid;
+  gap: 1px;
+  border-radius: 10px;
+  padding: 6px 11px;
+  z-index: 1;
+  min-height: 0;
+  transition: background 0.2s;
+  max-width: 14vw;
+}
+.pv .hotspot[hidden] {
+  display: none;
+}
+.pv .hotspot strong {
+  white-space: nowrap;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
+}
+.pv .hotspot small {
+  font: 11px var(--mono);
+  color: #f0e6dd;
+  white-space: nowrap;
+}
+.pv .hotspot:after,
+.pv .hotspot:before {
   content: "";
   position: absolute;
   top: 100%;
-  width: 1px;
-  height: clamp(8px, 2.8vw, 30px);
-  background: var(--mute);
   left: 50%;
+  width: 1px;
+  height: 23px;
+  background: white;
 }
-.pv-map button strong {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.pv .hotspot:before {
+  top: calc(100% + 20px);
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 100%;
+  box-shadow: 0 0 0 4px #ffffff54;
 }
-.pv-map button small {
-  font: 12px var(--mono);
+.pv .hotspot[data-on="true"]:before {
+  background: var(--orange);
 }
-.pv-map button[data-on="true"] {
-  border-color: var(--orange);
+.room-dock {
+  bottom: max(24px, env(safe-area-inset-bottom));
 }
-.pv-map button[aria-pressed="true"] {
-  background: var(--ink);
-  color: white;
+.room-controls {
+  display: flex;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 32px;
+}
+.pv .room-controls button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.pv .room-controls button[aria-pressed="true"] {
+  color: #ff7d42;
+  background: #ffffff19;
 }
 .pv-reading {
-  display: flex;
-  gap: 6px 20px;
-  flex-wrap: wrap;
-  background: #211f1d;
-  color: var(--paper);
-  padding: 16px 24px;
+  display: grid;
+  gap: 4px;
+  text-shadow: 0 1px 7px #180e00;
 }
 .pv-reading b {
-  color: #ff8456;
+  font-size: clamp(22px, 2.5vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.05em;
 }
-@media (max-width: 720px) {
-  .pv .pv-map button {
-    font-size: clamp(9px, 2vw, 13px);
-    padding: 2px 3px;
-    border-radius: 4px;
+.pv-reading span {
+  font-size: 14px;
+}
+.load-room {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 22px;
+  border-radius: 24px;
+  text-align: center;
+}
+.room-detail {
+  width: min(94vw, 880px);
+  max-height: 86dvh;
+  padding: 24px;
+  border: none;
+  background: var(--paper);
+  border-radius: 22px;
+}
+.room-detail::backdrop {
+  background: #19100b73;
+  backdrop-filter: blur(10px);
+}
+.room-detail .pv-between {
+  margin-bottom: 20px;
+}
+.room-detail .pv-metrics {
+  margin-bottom: 24px;
+}
+.room-detail .pv-metrics strong {
+  font-size: 18px;
+}
+.room-detail p {
+  font-size: 14px;
+  margin: 16px 0;
+}
+@media (hover: hover) {
+  .pv .hotspot:hover,
+  .pv .room-stats:hover,
+  .pv .room-controls button:hover {
+    background: #a9380c;
   }
-  .pv-map button small {
-    font-size: clamp(8px, 1.8vw, 11px);
+  .pv-room .pv-header nav button:hover {
+    color: #ff945e;
   }
-  .pv-map button:nth-of-type(-n + 3) {
-    max-width: 30%;
-  }
-  .pv-reading {
-    font-size: 13px;
-    padding: 12px;
-  }
-  .pv-map {
-    margin: 12px auto;
+  .pv-room .pv-tools button:hover {
+    background: #ffffff20;
   }
 }
-.pv-map button[aria-pressed="true"] small {
-  color: var(--paper);
-}
-@media (max-width: 720px) {
-  .pv-map strong span {
+@media (max-width: 760px) {
+  .pv-room {
+    padding: 0 16px;
+  }
+  .pv-room .pv-header nav.pv-open {
+    background: #1f1b17f7;
+    left: -16px;
+    right: -16px;
+  }
+  .pv-room .pv-header nav [aria-current] {
+    color: #ff9356;
+  }
+  .room-hud,
+  .room-dock {
+    left: 16px;
+    right: 16px;
+  }
+  .room-hud {
+    top: 88px;
+    align-items: start;
+  }
+  .room-hud .pv-beat {
+    font-size: 10px;
+  }
+  .room-hud .pv-status {
+    font-size: 14px;
+  }
+  .pv .room-stats {
+    padding: 0 10px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .room-dock {
+    align-items: start;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .room-controls {
+    align-self: center;
+  }
+  .pv .hotspot {
+    max-width: 28vw;
+    padding: 4px 6px;
+    transform: translate(-50%, calc(-100% - 12px));
+    border-radius: 7px;
+  }
+  .pv .hotspot:after {
+    height: 12px;
+  }
+  .pv .hotspot:before {
+    top: calc(100% + 9px);
+  }
+  .pv .hotspot strong {
+    font-size: 11px;
+  }
+  .pv .hotspot small {
+    font-size: 9px;
+  }
+  .pv .hotspot:nth-of-type(n + 5) {
+    max-width: 17vw;
+    min-width: 38px;
+    padding-inline: 3px;
+  }
+  .pv .hotspot:nth-of-type(n + 5) span {
     display: none;
   }
-  .pv .pv-map button:nth-of-type(4) {
-    max-width: 31%;
+  .room-detail {
+    padding: 14px;
   }
-  .pv .pv-map button:nth-of-type(n + 5) {
-    min-width: 16%;
+}
+@media (max-height: 540px) {
+  .pv-room .pv-header {
+    height: 50px;
+  }
+  .room-hud {
+    top: 54px;
+  }
+  .room-dock {
+    bottom: 8px;
+    flex-direction: row;
     align-items: center;
+  }
+  .pv-reading span,
+  .room-hud .pv-beat,
+  .hotspot small {
+    display: none;
+  }
+}
+.pv .room-stats,
+.room-hud .pv-beat,
+.room-hud .pv-status,
+.room-hud .pv-ping {
+  white-space: nowrap;
+}
+.pv .room-stats {
+  flex: none;
+}
+.pv .hotspot:nth-of-type(4) {
+  max-width: none;
+}
+@media (max-width: 435px) {
+  .room-hud {
+    display: block;
+  }
+  .pv .room-stats {
+    position: absolute;
+    right: 0;
+    top: -5px;
+  }
+  .room-hud .pv-status {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .room-hud .pv-beat {
+    margin-top: 14px;
+  }
+  .room-hud .pv-ping {
+    padding-left: 6px;
+  }
+  .pv .hotspot:nth-of-type(n + 5) {
+    max-width: 15.4vw;
+  }
+}
+@media (max-width: 365px) {
+  .room-stats svg,
+  .room-hud .pv-ping svg {
+    display: none;
+  }
+  .pv .hotspot small {
+    font-size: 8px;
   }
 }

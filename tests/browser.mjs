@@ -47,9 +47,19 @@ try {
     }
     await visit("Настройки");
     await page.getByRole("heading", { name: "Логи" }).waitFor();
+    assert(
+      await page
+        .getByRole("heading", { name: "Логи" })
+        .evaluate(
+          (h) =>
+            h.clientHeight < parseFloat(getComputedStyle(h).lineHeight) * 1.5,
+        ),
+    );
     await page.getByLabel("Канал журнала").selectOption("0");
     await visit("Система");
-    assert.equal(await page.locator(".pv-drive").count(), 5);
+    await button("Показания").click();
+    assert.equal(await page.locator(".pv-drive:visible").count(), 5);
+    await page.keyboard.press("Escape");
     assert.match(page.url(), /system#demo$/);
     assert(
       await page.evaluate(

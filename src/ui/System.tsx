@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { useRef, lazy, Suspense } from "react";
 const Rig = lazy(() => import("./Rig"));
 import { useEffect, useState } from "react";
 import { Activity, Cpu, Droplets, Timer } from "lucide-react";
@@ -44,6 +44,7 @@ export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
   );
 }
 export function System({ s, phase }: { s: State; phase: string }) {
+  const sheet = useRef<HTMLDialogElement>(null);
   const d = s.device;
   const items = [
     [Cpu, "Контроллер", phase],
@@ -64,87 +65,103 @@ export function System({ s, phase }: { s: State; phase: string }) {
     ],
   ] as const;
   return (
-    <section className="pv-section">
-      <div className="pv-sysTitle">
-        <h1>Система</h1>
+    <section className="room-shell">
+      <div className="room-hud">
         <LinkStatus s={s} />
+        <button
+          className="room-stats"
+          onClick={() => sheet.current?.showModal()}
+        >
+          <Activity size={17} />
+          Показания
+        </button>
       </div>
-      {!s.online && (
-        <p>
-          {s.lastSeen
-            ? "Снимок устарел. Текущее состояние неизвестно."
-            : "Данных от ESP32 пока нет."}
-        </p>
-      )}
       <Suspense fallback={<p>Загрузка макета…</p>}>
         <Rig s={s} phase={phase} />
       </Suspense>
-      <div className="pv-metrics">
-        {items.map(([Icon, title, value]) => (
-          <div key={title}>
-            <span>
-              <Icon size={17} />
-              {title}
-            </span>
-            <strong>{s.lastSeen ? value : "—"}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="pv-between">
-        <h2>Сервоприводы</h2>
-        <span className="pv-mono">PCA9685</span>
-      </div>
-      <div className="pv-drives">
-        {Array.from(letters, (letter, i) => {
-          const p = s.channels.find((x) => x.id === i),
-            signal = d.servos?.[i],
-            us = signal?.lastUs;
-          const draft = d.activeChannel === i ? d.draft : null;
-          const action =
-            us == null
-              ? "Нет команды"
-              : us === (draft ?? p)?.openUs
-                ? "Открыть"
-                : us === (draft ?? p)?.closedUs
-                  ? "Закрыть"
-                  : "Импульс";
-          const active = s.online && signal?.pwm;
-          return (
-            <div className="pv-drive" key={letter} data-active={!!active}>
-              <b>{letter}</b>
-              <div>
-                <small>CH0{i}</small>
-                <strong>{p?.name ?? (s.lastSeen ? "Свободно" : "—")}</strong>
-              </div>
-              <div>
-                <small>Последняя команда</small>
-                {signal
-                  ? action
-                  : p && !p.available
-                    ? "Канал отключён"
-                    : "Нет данных"}
-              </div>
-              <div>
-                <small>Импульс</small>
-                {us ? us + " мкс" : "—"}
-              </div>
-              <div>
-                <small>PWM</small>
-                {signal?.pwm == null
-                  ? "—"
-                  : signal.pwm
-                    ? "Включён"
-                    : "Выключен"}
-              </div>
+      <dialog
+        className="room-detail"
+        ref={sheet}
+        aria-label="Показания системы"
+      >
+        <div className="pv-between">
+          <h2>Система</h2>
+          <button onClick={() => sheet.current?.close()}>Закрыть ×</button>
+        </div>
+        {!s.online && (
+          <p>
+            {s.lastSeen
+              ? "Снимок устарел. Текущее состояние неизвестно."
+              : "Ещё нет данных от ESP32."}
+          </p>
+        )}
+        <div className="pv-metrics">
+          {items.map(([Icon, title, value]) => (
+            <div key={title}>
+              <span>
+                <Icon size={17} />
+                {title}
+              </span>
+              <strong>{s.lastSeen ? value : "—"}</strong>
             </div>
-          );
-        })}
-      </div>
-      <p>
-        Показаны команды сервам и состояние сигнала PWM. Датчиков положения нет.
-        При отключении сигнала последняя команда остаётся на экране до
-        перезапуска.
-      </p>
+          ))}
+        </div>
+        <div className="pv-between">
+          <h2>Сервоприводы</h2>
+          <span className="pv-mono">PCA9685</span>
+        </div>
+        <div className="pv-drives">
+          {Array.from(letters, (letter, i) => {
+            const p = s.channels.find((x) => x.id === i),
+              signal = d.servos?.[i],
+              us = signal?.lastUs;
+            const draft = d.activeChannel === i ? d.draft : null;
+            const action =
+              us == null
+                ? "Нет команды"
+                : us === (draft ?? p)?.openUs
+                  ? "Открыть"
+                  : us === (draft ?? p)?.closedUs
+                    ? "Закрыть"
+                    : "Импульс";
+            const active = s.online && signal?.pwm;
+            return (
+              <div className="pv-drive" key={letter} data-active={!!active}>
+                <b>{letter}</b>
+                <div>
+                  <small>CH0{i}</small>
+                  <strong>{p?.name ?? (s.lastSeen ? "Свободно" : "—")}</strong>
+                </div>
+                <div>
+                  <small>Последняя команда</small>
+                  {signal
+                    ? action
+                    : p && !p.available
+                      ? "Канал отключён"
+                      : "Нет данных"}
+                </div>
+                <div>
+                  <small>Импульс</small>
+                  {us ? us + " мкс" : "—"}
+                </div>
+                <div>
+                  <small>PWM</small>
+                  {signal?.pwm == null
+                    ? "—"
+                    : signal.pwm
+                      ? "Включён"
+                      : "Выключен"}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p>
+          Показаны команды сервам и состояние сигнала PWM. Датчиков положения
+          нет. При отключении сигнала последняя команда остаётся на экране до
+          перезапуска.
+        </p>
+      </dialog>
     </section>
   );
 }
