@@ -1,7 +1,9 @@
-import { useContext, useState, useEffect } from "react";
+import { useRef, useContext, useState, useEffect } from "react";
 import { LinkContext } from "../link";
 import { LinkStatus } from "./System";
 import {
+  Expand,
+  X,
   ArrowUpRight,
   Plus,
   Droplet,
@@ -37,6 +39,65 @@ function nextWater(state: State, plant: Channel, now: number) {
         day: i === 0 ? "Сегодня" : i === 1 ? "Завтра" : days[day],
       };
   }
+}
+
+function PortraitViewer({ src, name }: { src: string; name: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [zoomed, zoom] = useState(false);
+  return (
+    <>
+      <button
+        className="pv-expand"
+        type="button"
+        aria-label="Увеличить фото"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Expand size={18} />
+      </button>
+      <dialog
+        className="pv-lightbox"
+        ref={dialog}
+        aria-label={name}
+        onClose={() => zoom(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dialog.current?.close();
+        }}
+      >
+        <button
+          type="button"
+          className="pv-dismiss"
+          aria-label="Закрыть фото"
+          onClick={() => dialog.current?.close()}
+        >
+          <X />
+        </button>
+        <button
+          type="button"
+          aria-label="Масштаб фото"
+          aria-pressed={zoomed}
+          className="pv-magnify"
+          onClick={(e) => {
+            const el = e.currentTarget;
+            const rect = el.getBoundingClientRect();
+            const x = e.detail ? (e.clientX - rect.left) / rect.width : 0.5;
+            const y = e.detail ? (e.clientY - rect.top) / rect.height : 0.5;
+            zoom(!zoomed);
+            if (!zoomed)
+              requestAnimationFrame(() => {
+                const d = dialog.current;
+                if (d)
+                  d.scrollTo(
+                    x * el.offsetWidth - d.clientWidth / 2,
+                    y * el.offsetHeight - d.clientHeight / 2,
+                  );
+              });
+          }}
+        >
+          <img alt={name} src={src} />
+        </button>
+      </dialog>
+    </>
+  );
 }
 
 export function Overview({
@@ -104,6 +165,7 @@ export function Overview({
       : /бонс|bonsai/i.test(plant.name)
         ? "bonsai"
         : null;
+  const src = image === "ficus" ? "/ficus-4k.webp" : "/" + image + ".png";
   const unavailable =
     useContext(LinkContext) === "offline"
       ? "Нет связи"
@@ -198,16 +260,9 @@ export function Overview({
         <div className="pv-portrait">
           <div className="pv-art" aria-hidden="true">
             <span>{letter(plant.id)}</span>
-            {image ? (
-              <img
-                alt=""
-                data-plant={image}
-                src={
-                  image === "ficus" ? "/ficus.png?v=2" : "/" + image + ".png"
-                }
-              />
-            ) : null}
+            {image ? <img alt="" data-plant={image} src={src} /> : null}
           </div>
+          {image && <PortraitViewer src={src} name={plant.name} />}
           <div className="pv-legend">
             <span className="pv-mono">
               Канал {letter(plant.id)} / CH{pad(plant.id)}

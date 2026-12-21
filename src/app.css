@@ -1784,3 +1784,76 @@ body:has(.pv:not(.pv-room)) {
     font-size: 11px;
   }
 }
+.pv .pv-expand {
+  position: absolute;
+  inset: 0 0 50px;
+  width: 100%;
+  cursor: zoom-in;
+  align-items: start;
+  justify-content: end;
+  padding: 16px;
+  color: #413f38;
+}
+.pv .pv-expand svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 50%;
+  background: #fffc;
+}
+body:has(.pv-lightbox[open]) {
+  overflow: hidden;
+}
+.pv .pv-lightbox {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #eae8df;
+  overscroll-behavior: contain;
+}
+.pv .pv-lightbox[open] {
+  display: grid;
+  place-items: safe center;
+}
+.pv .pv-dismiss {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: 20px;
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+  background: #fff;
+  border-radius: 50%;
+  color: #21211f;
+}
+.pv .pv-magnify {
+  display: block;
+  width: max-content;
+  cursor: zoom-in;
+}
+.pv .pv-magnify img {
+  display: block;
+  max-width: 96vw;
+  max-height: 94dvh;
+  mix-blend-mode: multiply;
+}
+.pv .pv-magnify img[src$=".webp"] {
+  mix-blend-mode: normal;
+}
+.pv .pv-magnify[aria-pressed="true"] {
+  cursor: zoom-out;
+}
+.pv .pv-magnify[aria-pressed="true"] img {
+  max-width: none;
+  max-height: none;
+  width: min(3072px, max(170vw, 140dvh));
+}
+@media (max-width: 720px) {
+  .pv .pv-expand {
+    padding: 6px;
+    bottom: 35px;
+  }
+}
