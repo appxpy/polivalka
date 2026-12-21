@@ -34,10 +34,10 @@ export function Brand() {
           .from(
             letters,
             {
-              color: "#ff591e",
+              "--accent-weight": "100%",
               stagger: 0.039,
               duration: 0.43,
-              clearProps: "color",
+              clearProps: "--accent-weight",
             },
             0.32,
           );
@@ -55,11 +55,11 @@ export function Brand() {
             letters,
             {
               yPercent: -12,
-              color: "#ff591e",
+              "--accent-weight": "100%",
               duration: 0.2,
               stagger: { each: 0.038, yoyo: true, repeat: 1 },
               ease: "sine.inOut",
-              clearProps: "color",
+              clearProps: "--accent-weight",
             },
             "<.12",
           );

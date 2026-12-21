@@ -771,6 +771,7 @@ body:has(.pv) {
   overflow: clip;
 }
 .pv-sign b {
+  color: color-mix(in srgb, #ff591e var(--accent-weight, 0%), currentColor);
   display: inline-block;
   font-weight: inherit;
 }

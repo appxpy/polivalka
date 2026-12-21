@@ -11,6 +11,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({
+    colorScheme: "light",
     viewport: { width: 1320, height: 780 },
   });
   await page.route("**/api/**", (route) => route.abort());
@@ -34,6 +35,9 @@ try {
   await capture(10);
   await click("B · Монстера");
   await capture(16);
+  await page.getByLabel("Тема оформления").selectOption("dark");
+  await page.mouse.move(270, 480);
+  await capture(14);
   await click("Расписание");
   await capture(18);
   await click("Система");

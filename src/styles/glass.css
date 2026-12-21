@@ -335,6 +335,6 @@
 .pv-art:has(img:not([data-plant="ficus"])) > span {
   color: #deded8;
 }
-.pv-room .pv-sign b {
-  color: #fff !important;
+.pv-room .pv-sign {
+  color: #fff;
 }
