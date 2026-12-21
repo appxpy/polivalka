@@ -201,6 +201,17 @@ function Root() {
         />
       </LinkContext.Provider>
     );
+  // Keep the initial HTML loader until the session is known. Network
+  // failures are retried by the polling loop and do not imply a logout.
+  if (active) {
+    if (!error) return null;
+    return (
+      <main className="boot" role="status">
+        <img src="/mark.svg" width="60" height="25" alt="Polivalka" />
+        Нет ответа. Пробуем снова…
+      </main>
+    );
+  }
   return (
     <main className="login">
       <form
@@ -213,7 +224,6 @@ function Root() {
             await session("login", key);
             err("");
             setActive(true);
-            await poll();
           } catch (e) {
             err((e as Error).message || "Браузер не сохранил сеанс");
           } finally {
@@ -235,9 +245,7 @@ function Root() {
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button disabled={busy || (active && !error)}>
-          {busy || (active && !error) ? "Подключение…" : "Войти"}
-        </button>
+        <button disabled={busy}>{busy ? "Входим…" : "Войти"}</button>
         <small>На этом устройстве вход сохранится на 90 дней</small>
         <button
           type="button"
