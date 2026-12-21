@@ -36,6 +36,37 @@ paths:
       responses:
         '204': {description: Сеанс завершён}
         default: {$ref: '#/components/responses/Error'}
+  /api/uptime:
+    get:
+      operationId: getUptime
+      summary: История доступности контроллера за последние 30 календарных дней
+      description: |
+        Сервер PostgreSQL отдаёт интервалы за 31 сутки для расчёта в часовом поясе контроллера.
+        Начало простоя — 60 секунд после последнего хартбита. Конец — следующий хартбит.
+        До начала наблюдения доступность неизвестна.
+      security: [{owner: []}, {session: []}]
+      responses:
+        '200':
+          description: Время сервера, начало наблюдения и пары отметок начала и конца простоя. null в конце означает текущий простой.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, since, gaps]
+                properties:
+                  now: {type: integer}
+                  since: {type: [integer, 'null']}
+                  gaps:
+                    type: array
+                    items:
+                      type: array
+                      minItems: 2
+                      maxItems: 2
+                      prefixItems:
+                        - {type: integer}
+                        - {type: [integer, 'null']}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Error'}
   /api/state:
     get:
       operationId: getState

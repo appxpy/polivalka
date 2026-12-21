@@ -1,9 +1,14 @@
+import { lightRoom } from "./Finish";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 // All dimensions in mm. Batch repeated props so the room stays inexpensive to orbit.
-export function furnish(scene: T.Scene, invalidate: () => void) {
+export function furnish(
+  scene: T.Scene,
+  invalidate: () => void,
+  renderer: T.WebGLRenderer,
+) {
   let seed = 417;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const loader = new T.TextureLoader();
@@ -17,30 +22,38 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
     map.rotation = Math.PI / 2;
   }
   const table = new T.Mesh(
-    new T.BoxGeometry(2180, 30, 628),
+    new RoundedBoxGeometry(2180, 30, 628, 3, 4),
     new T.MeshStandardMaterial({
       map: oak,
       color: 0xfff8ee,
       normalMap: grain,
-      normalScale: new T.Vector2(0.28, 0.28),
+      normalScale: new T.Vector2(0.16, 0.16),
       roughness: 0.54,
     }),
   );
+  table.material.userData.finish = "oak";
   table.material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
       `#include <map_fragment>
- diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.245,.132,.071), .35);`,
+ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.135,.054,.023), .2);`,
     );
   };
   table.position.set(220, -15, -28);
-  const desk = new T.Mesh(new T.BoxGeometry(2300, 44, 1030), table.material);
+  const desk = new T.Mesh(
+    new RoundedBoxGeometry(2300, 44, 1030, 3, 6),
+    table.material,
+  );
   desk.position.set(120, -562, 110);
   desk.receiveShadow = true;
   scene.add(desk);
   table.castShadow = table.receiveShadow = true;
   scene.add(table);
-  const batches = new Map<number, T.BufferGeometry[]>();
+  const wall = new T.Group();
+  scene.add(wall);
+  const wallBatches = new Map<number, T.BufferGeometry[]>();
+  const props = new Map<number, T.BufferGeometry[]>();
+  let batches = wallBatches;
   function put(
     geo: T.BufferGeometry,
     color: number,
@@ -79,12 +92,38 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   box(0, 300, -450, 7600, 5900, 40, plaster);
 
   // Deep window reveal and venetian blinds.
+  const light = document.createElement("canvas");
+  light.width = 512;
+  light.height = 512;
+  const skyLight = light.getContext("2d")!;
+  const grad = skyLight.createLinearGradient(0, 0, 60, 512);
+  grad.addColorStop(0, "#cadcea");
+  grad.addColorStop(0.6, "#fff5dd");
+  grad.addColorStop(1, "#ffc176");
+  skyLight.fillStyle = grad;
+  skyLight.fillRect(0, 0, 512, 512);
+  skyLight.filter = "blur(11px)";
+  for (let i = 0; i < 125; i++) {
+    const x = rnd() * 512;
+    skyLight.fillStyle = i % 3 ? "#48604452" : "#ffefaa6e";
+    skyLight.beginPath();
+    skyLight.arc(
+      x,
+      530 - 180 * rnd() - Math.abs(x - 275) * 0.58,
+      9 + rnd() * 40,
+      0,
+      Math.PI * 2,
+    );
+    skyLight.fill();
+  }
+  const windowMap = new T.CanvasTexture(light);
+  windowMap.colorSpace = T.SRGBColorSpace;
   const glass = new T.Mesh(
     new T.PlaneGeometry(900, 750),
-    new T.MeshBasicMaterial({ color: 0xffedbe, toneMapped: false }),
+    new T.MeshBasicMaterial({ map: windowMap, toneMapped: false }),
   );
   glass.position.set(-420, 464, -422);
-  scene.add(glass);
+  wall.add(glass);
   for (const x of [-870, -420, 30]) box(x, 464, -404, 21, 760, 40, trim);
   for (let j = 0; j < 18; j++)
     put(
@@ -95,6 +134,8 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
       -376,
       -0.38,
     );
+  for (const x of [-801, -479, -361, -40])
+    box(x, 465, -356, 1.4, 735, 1.4, 0x94816d);
   box(-420, 86, -375, 956, 19, 114, timber, 3);
   for (let i = 0; i < 22; i++)
     box(460 + i * 30, 380, -419, 18, 850, 17, timber, 2);
@@ -158,8 +199,8 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
         Math.PI / 2,
       );
     }
-    for (let i = 0; i < 34; i++) {
-      const az = i * 2.4,
+    for (let i = 0; i < 27; i++) {
+      const az = i * 2.4 + rnd() * 0.52,
         rad = (35 + 80 * rnd()) * size,
         h = (160 + 180 * rnd()) * size;
       const start = new T.Vector3(x, y + 100 * size, z);
@@ -174,21 +215,25 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
         end,
       );
       put(new T.TubeGeometry(path, 9, 1.3 * size, 6, false), 0x46522a, 0, 0, 0);
-      const leaf = new T.PlaneGeometry(1, 1, 6, 12),
+      const leaf = new T.PlaneGeometry(1, 1, 10, 20),
         v = leaf.attributes.position;
+      const curl = rnd() * 1.1 - 0.55,
+        length = 75 + rnd() * 52,
+        breadth = 21 + rnd() * 19;
       for (let j = 0; j < v.count; j++) {
         const t = v.getY(j) + 0.5,
           u = v.getX(j) * 2;
         const width = Math.sin(Math.PI * t) ** 0.74;
         v.setXYZ(
           j,
-          u * width * 36 * size,
+          u * width * breadth * size,
           (Math.sin(t * 2.7) * 34 -
             t * t * 64 +
-            Math.abs(u) * width * 11 +
+            Math.abs(u) * width * 8 +
+            u * width * curl * 33 +
             Math.sin(t * 38 + Math.abs(u) * 4) * width * 1.3) *
             size,
-          t * 105 * size,
+          t * length * size,
         );
       }
       leaf.computeVertexNormals();
@@ -198,7 +243,7 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
           return new T.Vector3(
             0,
             (Math.sin(t * 2.7) * 34 - t * t * 64 + 1) * size,
-            t * 105 * size,
+            t * length * size,
           );
         }),
       );
@@ -222,6 +267,8 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
       );
     }
   }
+  plant(81, 224, -367, 0.45, 0xaba795);
+  batches = props;
   for (let i = 0; i < 5; i++)
     plant(
       400 + 186 * i,
@@ -230,7 +277,6 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
       0.76,
       [0xe4d7c1, 0x383123, 0xb05c34, 0xe0d1b7, 0xd3b588][i],
     );
-  plant(81, 224, -367, 0.45, 0xaba795);
   for (const x of [-800, -420, 530, 1130]) {
     box(x, -110, -390, 28, 200, 78, trim);
     box(x, -40, -180, 28, 20, 440, trim);
@@ -340,7 +386,17 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   box(758, -365, -86, 14, 340, 14, trim);
   box(655, -200, -86, 220, 12, 14, trim);
   put(new T.CylinderGeometry(24, 70, 73, 48), trim, 550, -228, -86);
-  const lamp = new T.PointLight(0xffba62, 175000, 665);
+  // Warm light reflected from the underside of the shelf.
+  const strip = new T.Mesh(
+    new T.BoxGeometry(1900, 3, 5),
+    new T.MeshBasicMaterial({ color: 0xffdda6 }),
+  );
+  strip.position.set(170, -31, -284);
+  scene.add(strip);
+  const bounce = new T.PointLight(0xffad61, 34000, 500);
+  bounce.position.set(-450, -90, -304);
+  scene.add(bounce);
+  const lamp = new T.PointLight(0xffae52, 260000, 795);
   lamp.position.set(550, -272, -86);
   scene.add(lamp);
   const bulb = new T.Mesh(
@@ -350,19 +406,36 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   bulb.rotation.x = Math.PI / 2;
   bulb.position.set(550, -265, -86);
   scene.add(bulb);
-  for (const [color, list] of batches) {
-    const geo = mergeGeometries(list);
-    const obj = new T.Mesh(
-      geo,
-      new T.MeshStandardMaterial({
-        color,
-        side: T.DoubleSide,
-        roughness: 0.83,
-      }),
-    );
-    obj.castShadow = obj.receiveShadow = true;
-    scene.add(obj);
+  // A continuous plaster backdrop beyond the opening cut away for the camera.
+  for (const side of [-1, 1]) {
+    box(0, 800, side * 5850, 12000, 4200, 45, 0x62564c);
+    box(side * 5900, 800, 0, 45, 4200, 12000, 0x62564c);
   }
+  const leafColors = [0x29451d, 0x436228, 0x536932, 0x24452a];
+  for (const batch of [props, wallBatches])
+    for (const [color, list] of batch) {
+      const geo = mergeGeometries(list);
+      const obj = new T.Mesh(
+        geo,
+        new T.MeshStandardMaterial({
+          color,
+          side: T.DoubleSide,
+          roughness: 0.83,
+        }),
+      );
+      obj.material.userData.finish = leafColors.includes(color)
+        ? "leaf"
+        : color === plaster
+          ? "plaster"
+          : [
+                0xe4d7c1, 0x383123, 0xb05c34, 0xe0d1b7, 0xd3b588, 0xf4efe2,
+              ].includes(color)
+            ? "ceramic"
+            : "";
+      obj.castShadow = color !== 0x62564c;
+      obj.receiveShadow = true;
+      (batch === wallBatches ? wall : scene).add(obj);
+    }
   // Contact shadows approximate occlusion under the casings, independent of the key light.
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -392,9 +465,14 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
     shade(210 - 155 * i, 0, 80, 108);
     shade(400 + 186 * i, -55, 86, 86);
   }
+  shade(24, -112, 202, 125, -540);
+  shade(758, -86, 133, 130, -540);
+  shade(-528, 322, 155, 221, -540);
+  shade(303, 333, 74, 100, -534);
+  shade(10, 328, 800, 312, -540);
   shade(-30, 335, 420, 140, -533);
   shade(588, 228, 93, 93, -540);
-  const sun = new T.DirectionalLight(0xffdfab, 3.15);
+  const sun = new T.DirectionalLight(0xffdeb1, 5.3);
   sun.position.set(-1200, 1450, 435);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
@@ -410,17 +488,24 @@ export function furnish(scene: T.Scene, invalidate: () => void) {
   sun.shadow.normalBias = 0.48;
   sun.shadow.bias = -0.0001;
   sun.shadow.radius = 5;
-  const fill = new T.DirectionalLight(0xffebcf, 1.05);
+  const fill = new T.DirectionalLight(0xe2ebff, 0.47);
   fill.position.set(1, 2, 3);
-  const glow = new T.PointLight(0xffad53, 75000, 850);
+  const glow = new T.PointLight(0xffa145, 123000, 850);
   glow.position.set(290, 170, -265);
-  scene.add(sun, fill, glow, new T.HemisphereLight(0xfff3e2, 0xd9b69b, 1.68));
-  scene.background = new T.Color(0xb59a79);
-  return () => {
-    wallpaper.dispose();
-    shadow.dispose();
-    oak.dispose();
-    grain.dispose();
-    sun.shadow.dispose();
+  scene.add(sun, fill, glow, new T.HemisphereLight(0xffeedc, 0xcf9976, 0.42));
+  scene.fog = new T.FogExp2(0x947458, 0.000096);
+  scene.background = new T.Color(0x897161);
+  const clear = lightRoom(scene, renderer);
+  return {
+    wall,
+    dispose() {
+      clear();
+      windowMap.dispose();
+      wallpaper.dispose();
+      shadow.dispose();
+      oak.dispose();
+      grain.dispose();
+      sun.shadow.dispose();
+    },
   };
 }

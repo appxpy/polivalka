@@ -16,6 +16,14 @@ async function exchange(data) {
 await once(ws, "open");
 try {
   assert.equal(await exchange(process.env.DEVICE_TOKEN), "ready");
+  const uptime = async () =>
+    (
+      await fetch(base + "uptime", {
+        headers: { Authorization: "Bearer " + process.env.PANEL_KEY },
+      })
+    ).json();
+  assert.equal((await fetch(base + "uptime")).status, 401);
+  assert.equal((await uptime()).since, null);
   const snapshot = {
     device: {
       phase: "idle",
@@ -42,6 +50,9 @@ try {
   const sync = async (result) =>
     JSON.parse(await exchange(JSON.stringify({ snapshot, result }))).command;
   assert.equal(await sync(), null);
+  const baseline = await uptime();
+  assert.ok(baseline.since > 0);
+  assert.deepEqual(baseline.gaps, []);
   assert.equal((await fetch(base + "state")).status, 401);
   const cmd = { type: "timed", channel: 0, value: 2, id: "test1" };
   assert.equal((await call(cmd)).status, 202);

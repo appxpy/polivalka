@@ -1,0 +1,45 @@
+.pv .pv-map .hotspot::after {
+  height: calc(23px + var(--rise, 0px));
+}
+.pv .pv-map .hotspot::before {
+  top: calc(100% + 20px + var(--rise, 0px));
+}
+.pv .pv-map .hotspot {
+  transform: translate(-50%, calc(-100% - 23px - var(--rise, 0px)));
+}
+@media (max-width: 720px) {
+  .pv .pv-map .hotspot::after {
+    height: calc(12px + var(--rise, 0px));
+  }
+  .pv .pv-map .hotspot::before {
+    top: calc(100% + 9px + var(--rise, 0px));
+  }
+  .pv .pv-map .hotspot {
+    transform: translate(-50%, calc(-100% - 12px - var(--rise, 0px)));
+  }
+}
+.pv .pv-map .hotspot[data-below="true"] {
+  --leader: 37px;
+  transform: translate(-50%, var(--leader));
+}
+.pv .pv-map .hotspot[data-below="true"]::after {
+  top: calc(-1 * var(--leader));
+  height: var(--leader);
+}
+.pv .pv-map .hotspot[data-below="true"]::before {
+  top: calc(-3px - var(--leader));
+}
+@media (max-width: 720px) {
+  .pv .pv-map .hotspot[data-below="true"] {
+    --leader: 23px;
+  }
+  .pv-map::after {
+    background: linear-gradient(
+      #100b09e0,
+      #130c086e 15%,
+      transparent 33%,
+      transparent 63%,
+      #120b06d6
+    );
+  }
+}

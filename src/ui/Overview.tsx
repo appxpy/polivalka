@@ -1,8 +1,14 @@
-import { useContext } from "react";
+import { useContext, useState, useEffect } from "react";
 import { LinkContext } from "../link";
 import { LinkStatus } from "./System";
-import { useState } from "react";
-import { ArrowUpRight, Plus } from "lucide-react";
+import {
+  ArrowUpRight,
+  Plus,
+  Droplet,
+  ChevronDown,
+  CalendarClock,
+  Box,
+} from "lucide-react";
 import type { Channel, State } from "../../shared/api";
 
 export const letter = (i: number) => "ABCDE"[i];
@@ -42,6 +48,7 @@ export function Overview({
   choose,
   add,
   blocked,
+  system,
 }: {
   state: State;
   plant: Channel;
@@ -51,9 +58,14 @@ export function Overview({
   choose: (i: number) => void;
   add: () => void;
   blocked: boolean;
+  system: () => void;
 }) {
   const [highlight, setHighlight] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    setHighlight(null);
+    setExpanded(false);
+  }, [plant.id]);
   const d = state.device;
   const offset = d.utcOffset * 60000;
   const now = (state.lastSeen ?? Date.now()) + offset;
@@ -82,6 +94,7 @@ export function Overview({
         : null,
     };
   });
+  const hasVolume = data.some((v) => v.ml !== null);
   const max = Math.max(1, ...data.map((v) => v.ml ?? 0));
   const total = data.reduce((acc, v) => acc + (v.ml ?? 0), 0);
   const image = /фикус|ficus/i.test(plant.name)
@@ -109,33 +122,36 @@ export function Overview({
   const summary = highlight === null ? null : data[highlight];
   return (
     <>
+      <div className="pv-strip">
+        <div className="pv-channel-list" aria-label="Растения">
+          {[...state.channels]
+            .sort((a, b) => a.id - b.id)
+            .map((p) => (
+              <button
+                key={p.id}
+                title={p.name}
+                aria-label={letter(p.id) + " · " + p.name}
+                aria-pressed={p.id === plant.id}
+                onClick={() => choose(p.id)}
+              >
+                <span>{letter(p.id)}</span>
+                <b>{p.name}</b>
+              </button>
+            ))}
+          {state.channels.length < 5 && (
+            <button
+              aria-label="Добавить растение"
+              disabled={blocked || d.phase !== "idle"}
+              onClick={add}
+            >
+              <Plus size={18} />
+            </button>
+          )}
+        </div>
+        <LinkStatus s={state} label={unavailable} />
+      </div>
       <section className="pv-hero" key={plant.id}>
         <div className="pv-intro">
-          <div className="pv-channel-list" aria-label="Растения">
-            {[...state.channels]
-              .sort((a, b) => a.id - b.id)
-              .map((p) => (
-                <button
-                  key={p.id}
-                  title={p.name}
-                  aria-label={letter(p.id) + " · " + p.name}
-                  aria-pressed={p.id === plant.id}
-                  onClick={() => choose(p.id)}
-                >
-                  <span>{letter(p.id)}</span>
-                  <b>{p.name}</b>
-                </button>
-              ))}
-            {state.channels.length < 5 && (
-              <button
-                aria-label="Добавить растение"
-                disabled={blocked || d.phase !== "idle"}
-                onClick={add}
-              >
-                <Plus size={18} />
-              </button>
-            )}
-          </div>
           <h1
             className={
               plant.name.length > 10
@@ -150,9 +166,9 @@ export function Overview({
               aria-label={"Выбрать растение, сейчас " + plant.name}
             >
               {plant.name}
+              <ChevronDown aria-hidden="true" />
             </button>
           </h1>
-          <LinkStatus s={state} label={unavailable} />
           <div className="pv-actions">
             <button
               className="pv-primary"
@@ -161,9 +177,10 @@ export function Overview({
                 !!unavailable || blocked || d.phase !== "idle" || !!d.queued
               }
             >
-              Полить
+              <Droplet size={21} /> Полить
             </button>
             <button className="pv-next" onClick={schedule}>
+              <CalendarClock size={20} aria-hidden="true" />
               <small>
                 {next && !desc
                   ? "Следующий полив · " + next.day.toLowerCase()
@@ -172,27 +189,32 @@ export function Overview({
               <strong>
                 {desc ||
                   (next
-                    ? clock(next.rule.minute) + ", " + next.rule.ml + " мл"
+                    ? clock(next.rule.minute) + " · " + next.rule.ml + " мл"
                     : "Настроить")}
               </strong>
             </button>
           </div>
         </div>
-        <div className="pv-art" aria-hidden="true">
-          {image ? (
-            <img alt="" src={"/" + image + ".png"} />
-          ) : (
-            <span>
-              {letter(plant.id)}
-              <img src="/mark.svg" alt="" />
+        <div className="pv-portrait">
+          <div className="pv-art" aria-hidden="true">
+            <span>{letter(plant.id)}</span>
+            {image ? <img alt="" src={"/" + image + ".png"} /> : null}
+          </div>
+          <div className="pv-legend">
+            <span className="pv-mono">
+              Канал {letter(plant.id)} / CH{pad(plant.id)}
             </span>
-          )}
+            <button onClick={system}>
+              <Box size={17} />
+              Система в 3D
+            </button>
+          </div>
         </div>
         <section className="pv-graph">
           <div className="pv-between">
             <h2>Полив за неделю</h2>
             <span className="pv-mono">
-              {total ? "≈ " + total + " мл" : "—"}
+              {hasVolume ? "≈ " + total + " мл" : "—"}
             </span>
           </div>
           <div className="pv-bars" onMouseLeave={() => setHighlight(null)}>
@@ -208,7 +230,9 @@ export function Overview({
                 onMouseEnter={() => setHighlight(i)}
               >
                 <span>
-                  <i style={{ height: ((ml ?? 0) / max) * 100 + "%" }} />
+                  <i style={{ height: ((ml ?? 0) / max) * 100 + "%" }}>
+                    <b>{ml ?? "–"}</b>
+                  </i>
                 </span>
                 {label}
               </button>
@@ -219,8 +243,8 @@ export function Overview({
               ? summary.date +
                 " · " +
                 (summary.ml === null ? "Нет данных" : "≈ " + summary.ml + " мл")
-              : total
-                ? "Расчётный объём по журналу канала"
+              : hasVolume
+                ? "Расчётный объём в мл по журналу канала"
                 : "Пока нет данных об объёме"}
           </small>
         </section>

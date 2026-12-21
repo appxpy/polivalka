@@ -33,6 +33,8 @@ const packet = z.strictObject({
   snapshot: snapshotSchema,
   result: resultSchema.optional(),
 });
+const offlineAfter = 60_000;
+const keepMs = 31 * 86400_000;
 let active;
 async function locked(fn) {
   const c = await pool.connect();
@@ -66,8 +68,16 @@ async function sync(ws, { snapshot, result }) {
     )
       ack = result;
     const { history, ...state } = snapshot;
+    const missed = Number(row.seen) + offlineAfter;
+    if (row.monitored_since && now > missed) {
+      await c.query(
+        "INSERT INTO outages(started,ended) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+        [missed, now],
+      );
+      await c.query("DELETE FROM outages WHERE ended <= $1", [now - keepMs]);
+    }
     await c.query(
-      "UPDATE controller SET seen=$1,snapshot=$2,result=$3 WHERE id=1",
+      "UPDATE controller SET seen=$1,snapshot=$2,result=$3,monitored_since=COALESCE(monitored_since,$1) WHERE id=1",
       [now, state, ack],
     );
     if (history.length)
@@ -100,6 +110,26 @@ async function state() {
     pending: r.pending,
     result: r.result,
     history: r.history || [],
+  };
+}
+async function uptime() {
+  // One consistent read, including the gap currently in progress.
+  const {
+    rows: [r],
+  } = await pool.query(
+    `SELECT monitored_since,seen,
+      (SELECT json_agg(json_build_array(started,ended) ORDER BY started)
+       FROM outages WHERE ended > $1) AS gaps FROM controller WHERE id=1`,
+    [Date.now() - keepMs],
+  );
+  const now = Date.now();
+  const gaps = r.gaps ?? [];
+  const start = Number(r.seen) + offlineAfter;
+  if (r.monitored_since && start < now) gaps.push([start, null]);
+  return {
+    now,
+    since: r.monitored_since ? Number(r.monitored_since) : null,
+    gaps,
   };
 }
 async function enqueue(cmd) {
@@ -142,6 +172,8 @@ const server = http.createServer(async (req, res) => {
   try {
     if (!equal(req.headers.authorization, "Bearer " + PANEL_KEY))
       return send(401, { error: "Unauthorized" });
+    if (req.url === "/polivalka/uptime" && req.method === "GET")
+      return send(200, await uptime());
     if (req.url === "/polivalka/state" && req.method === "GET")
       return send(200, await state());
     if (req.url !== "/polivalka/commands" || req.method !== "POST")

@@ -36,7 +36,9 @@ export default {
     // back to D1 when the controller service is unreachable.
     if (env.PANEL_KEY !== undefined) {
       if (device) return fail("Используй WebSocket", 410);
-      const read = route === "/api/state" && req.method === "GET";
+      const read =
+        (route === "/api/state" || route === "/api/uptime") &&
+        req.method === "GET";
       const write = route === "/api/commands" && req.method === "POST";
       if (!read && !write) return fail("Нет такого метода", 404);
       if (env.PANEL_KEY.length < 32) return fail("Ошибка конфигурации", 503);
@@ -50,7 +52,8 @@ export default {
         return fail("Слишком большой запрос", 400);
       try {
         const upstream = await fetch(
-          "https://tg.appxpy.com/polivalka/" + (read ? "state" : "commands"),
+          "https://tg.appxpy.com/polivalka/" +
+            (read ? route.slice(5) : "commands"),
           {
             method: req.method,
             redirect: "manual",

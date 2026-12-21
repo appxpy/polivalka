@@ -1,0 +1,198 @@
+.pv .uptime {
+  --live: #238550;
+  --down: #e64a14;
+  --unknown: repeating-linear-gradient(125deg, #dad9d3 0 3px, #eae9e4 3px 6px);
+  margin: 36px 0 26px;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.up-head,
+.up-axis,
+.up-totals,
+.up-key,
+.uptime li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.up-head > span,
+.up-axis,
+.uptime li {
+  font: 12px var(--mono);
+  color: var(--mute);
+}
+.up-head > span {
+  text-align: right;
+}
+.pv .uptime h2,
+.pv .uptime p {
+  margin: 0;
+}
+.up-totals,
+.up-key {
+  justify-content: start;
+  color: var(--mute);
+  font-size: 14px;
+  gap: 24px;
+}
+.up-totals {
+  margin: 12px 0;
+}
+.up-totals b {
+  margin-left: 5px;
+  font-family: var(--mono);
+  color: var(--ink);
+}
+.up-totals strong {
+  color: var(--ink);
+  font-size: clamp(31px, 4vw, 49px);
+  letter-spacing: -0.055em;
+  line-height: 1.25;
+}
+.up-chart {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  padding: 4px 0;
+}
+.pv .up-chart button {
+  border-radius: 5px;
+  min-height: 48px;
+  position: relative;
+}
+.up-chart button:after {
+  content: "";
+  position: absolute;
+  inset: 3px min(0.24vw, 3px);
+  border-radius: 3px;
+  background: var(--live);
+}
+.up-chart button[data-quality="unknown"]:after,
+.up-line,
+.up-key span:nth-child(3):before {
+  background: var(--unknown);
+}
+.up-chart button[data-quality="gap"]:after,
+.up-line i + i,
+.up-key span:nth-child(2):before {
+  background: var(--down);
+}
+.pv .up-chart button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+.pv .up-chart button:hover {
+  transform: translateY(-3px);
+}
+.up-key {
+  margin: 8px 0 22px;
+  font-size: 12px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.up-key span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  margin-right: 6px;
+  background: var(--live);
+}
+.up-line {
+  margin: 10px 0 4px;
+  height: 12px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+}
+.up-line i {
+  position: absolute;
+  height: 100%;
+  background: var(--live);
+  min-width: 2px;
+  max-width: 100%;
+}
+.uptime ol {
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 185px;
+  overflow: auto;
+}
+.uptime li {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 14px;
+}
+.pv .uptime p {
+  font-size: 13px;
+  color: var(--mute);
+  margin: 10px 0 0;
+}
+@media (max-width: 650px) {
+  .up-key,
+  .up-totals {
+    gap: 10px;
+    font-size: 11px;
+  }
+  .up-key span:before {
+    margin-right: 4px;
+    width: 7px;
+    height: 7px;
+  }
+  .up-totals b {
+    display: block;
+    margin: 0;
+    font-size: 12px;
+  }
+  .up-totals {
+    justify-content: space-between;
+  }
+  .up-head > span,
+  .up-axis {
+    font-size: 10px;
+  }
+  .up-head b,
+  .uptime li {
+    font-size: 12px;
+  }
+  .up-chart button:after {
+    border-radius: 2px;
+  }
+  .pv .up-chart button[aria-pressed="true"] {
+    outline-offset: 0;
+  }
+  .pv .uptime h2 {
+    font-size: 19px;
+  }
+  .up-head > span {
+    flex-shrink: 0;
+    max-width: 42%;
+  }
+}
+.pv .up-date button {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.pv .up-date button:disabled {
+  opacity: 0.35;
+}
+.pv .up-date button:hover:not(:disabled) {
+  background: var(--line);
+}
+.up-date div {
+  text-align: center;
+  display: grid;
+  gap: 1px;
+}
+.up-date div span {
+  font: 11px var(--mono);
+  color: var(--mute);
+}

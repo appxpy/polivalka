@@ -1,3 +1,4 @@
+import "./rig.css";
 import { useContext } from "react";
 import { LinkContext, linkLabel } from "../link";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -40,7 +41,7 @@ function mount(
     White: 0xfaf9f2,
     Blue: 0x235699,
     Ivory: 0xf4e7cd,
-    Steel: 0x686970,
+    Steel: 0x62646b,
     Dark: 0x303239,
     Ink: 0x111215,
     Orange: 0xff591e,
@@ -65,10 +66,11 @@ function mount(
       new T.MeshStandardMaterial({
         color: palette[col],
         flatShading: !geo.getAttribute("normal"),
-        roughness: col === "Blue" ? 0.27 : 0.52,
-        metalness: col === "Steel" ? 0.5 : 0.04,
+        roughness: col === "Blue" ? 0.26 : col === "Steel" ? 0.32 : 0.46,
+        metalness: col === "Steel" ? 0.73 : 0.01,
       }),
     );
+    mesh.material.userData.finish = "pla";
     mesh.position.set(x, y, z);
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
@@ -120,6 +122,51 @@ function mount(
   box(2, 74, 6, 13, "Dark", 121).position.z = -18;
   box(0, 136, 62, 3, "Dark", 47).position.z = 55;
 
+  // Rubber foot, inset service plate, and hose seal.
+  box(2, 126, 5, 108, "Ink", 2.6, 2.4);
+  box(2, 104, 62, 1.6, "Ivory", 57, 0.78).position.z = 56;
+  const plate = document.createElement("canvas");
+  plate.width = 1024;
+  plate.height = 576;
+  const ink = plate.getContext("2d")!;
+  ink.fillStyle = "#212122";
+  ink.font = "bold 310px Arial";
+  ink.fillText("W", 48, 339);
+  ink.font = "bold 39px monospace";
+  ink.fillText("WATER", 465, 155);
+  ink.fillText("RESERVOIR", 465, 200);
+  ink.fillRect(470, 235, 450, 3);
+  ink.font = "34px monospace";
+  ink.fillText("5 L   /   POLIVALKA", 465, 305);
+  ink.fillRect(65, 399, 854, 3);
+  ink.font = "30px monospace";
+  ink.fillText("WATER SUPPLY", 64, 493);
+  ink.fillStyle = "#fc5216";
+  ink.transform(1, 0, -0.53, 1, 0, 0);
+  for (let j = 0; j < 5; j++) ink.fillRect(933 + j * 55, 454, 37, 44);
+  const label = new T.CanvasTexture(plate);
+  label.colorSpace = T.SRGBColorSpace;
+  label.anisotropy = 4;
+  const decal = new T.Mesh(
+    new T.PlaneGeometry(98, 55),
+    new T.MeshStandardMaterial({
+      map: label,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.56,
+    }),
+  );
+  decal.position.set(0, 57, 56.88);
+  groups[2].add(decal);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++)
+      box(2, 2.2, 59, 3.5, "White", 58, 1).position.set(
+        side * 65.6,
+        58,
+        -25 + 8 * i,
+      );
+  }
+  add(groups[2], new T.CylinderGeometry(5, 6, 4, 36), "Ink", -28.57, 120, 7);
   // Service cap, moulded ribs and grip on the reservoir.
   for (let n = 0; n < 30; n++) {
     const angle = (n * Math.PI) / 15;
@@ -147,7 +194,8 @@ function mount(
       geo,
       new T.MeshStandardMaterial({
         color: color === 0x999b9c ? 0xc4dee4 : color,
-        roughness: 0.19,
+        roughness: color === 0x999b9c ? 0.12 : 0.42,
+        envMapIntensity: color === 0x999b9c ? 1.3 : 0.32,
         transparent: color === 0x999b9c,
         depthWrite: color !== 0x999b9c,
         side: color === 0x999b9c ? T.DoubleSide : T.FrontSide,
@@ -161,7 +209,7 @@ function mount(
           `
           float rim = pow(1.0 - abs(dot(normal,normalize(vViewPosition))),2.0);
           outgoingLight += vec3(0.19,0.21,0.22)*rim;
-          diffuseColor.a=0.34+0.61*rim;
+          diffuseColor.a=0.15+0.79*rim+min(.32,length(reflectedLight.directSpecular));
           #include <opaque_fragment>`,
         );
       };
@@ -195,7 +243,7 @@ function mount(
       [-904, -81, -92],
       [-877, -264, 108],
       [-782, -270, 243],
-      [-765, -335, 255],
+      [-765, -333, 255],
     ],
     3.35,
     silicone,
@@ -269,8 +317,8 @@ function mount(
         [x, 45, -49],
         [x + 4, 21, -79],
         [x + 34, 12, -168 + i * 9],
-        [x + 120, 4, -242 + i * 12],
-        [pot - 100, 4, -242 + i * 12],
+        [x + Math.min(120, (pot - x) * 0.33), 4, -242 + i * 12],
+        [pot - Math.min(100, (pot - x) * 0.34), 4, -242 + i * 12],
         [pot - 39, 21, -190],
         [pot - 28, 110, -123],
         [pot - 31, 120, -80],
@@ -284,7 +332,15 @@ function mount(
     disposed = false,
     focus = -1;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const pose = { x: 0, y: 35, z: 18, angle: 0.08, tilt: 0.54, span: 780 };
+  const pose = {
+    x: 0,
+    y: 35,
+    z: 18,
+    angle: 0.08,
+    tilt: 0.54,
+    span: 780,
+    offset: 0,
+  };
   const anchor = new T.Vector3();
   function project() {
     const w = host.clientWidth,
@@ -296,26 +352,65 @@ function mount(
       pose.span /
       (2 * Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
     const { x, y, z, angle, tilt } = pose;
-    // Keep the lens ahead of the shelf edge when passing between levels.
-    const lensY = y + distance * Math.sin(tilt);
-    const clearance = 1 - T.MathUtils.smoothstep(Math.abs(lensY), 45, 195);
+    const radius = distance * Math.cos(tilt);
+    // Stay under the shelf on close-ups of the reservoir.
+    // Shift the overview pivot to the hardware as the user zooms in.
+    const targetY =
+      y + pose.offset * (1 - T.MathUtils.smoothstep(distance, 490, 1280));
+    const lensY = targetY + distance * Math.sin(tilt);
+    const underShelf =
+      (1 - T.MathUtils.smoothstep(y, -410, -275)) *
+      (1 - T.MathUtils.smoothstep(radius, 630, 1120));
     camera.position.set(
-      x + distance * Math.cos(tilt) * Math.sin(angle),
-      lensY,
-      Math.max(
-        z + distance * Math.cos(tilt) * Math.cos(angle),
-        -350 + clearance * 860,
-      ),
+      x + radius * Math.sin(angle),
+      T.MathUtils.lerp(lensY, Math.min(-65, lensY), underShelf),
+      z + radius * Math.cos(angle),
     );
-    camera.lookAt(x, y, z);
+    room.wall.visible = camera.position.z > -305;
+    camera.lookAt(x, targetY, z);
     camera.updateMatrixWorld();
-    host.querySelectorAll<HTMLButtonElement>(".hotspot").forEach((el, i) => {
+    const occupied: number[][] = [];
+    const pins = Array.from(
+      host.querySelectorAll<HTMLButtonElement>(".hotspot"),
+    );
+    const sizes = pins.map((el) => [el.offsetWidth, el.offsetHeight]);
+    pins.forEach((el, i) => {
       const [px, pz] = positions[i];
       anchor.set(px, [97, 72, -326, 35][i] ?? 77, pz).project(camera);
-      const pos = ((1 + anchor.x) * w) / 2;
-      const margin = el.offsetWidth / 2 + 5;
-      el.style.left = Math.max(margin, Math.min(w - margin, pos)) + "px";
-      el.style.top = (1 - anchor.y) * 50 + "%";
+      const left = ((1 + anchor.x) * w) / 2,
+        base = ((1 - anchor.y) * h) / 2;
+      // Reserve room for the adjacent valve badges below the pump.
+      let top = base - (i === 1 ? (w < 720 ? 28 : 32) : 0);
+      const [pw, ph] = sizes[i];
+      const below = i === 3 && Math.cos(angle) > 0;
+      el.dataset.below = String(below);
+      if (below) top += ph + (w < 720 ? 46 : 74);
+      const half = pw / 2 + 3;
+      const overlap = () =>
+        occupied.some(
+          ([cx, cy, r, b]) =>
+            Math.abs(cx - left) < r + half &&
+            Math.abs(cy - top) < Math.max(b, ph) + 5,
+        );
+      if (!below && overlap())
+        top = Math.min(
+          ...occupied
+            .filter(([cx, , r]) => Math.abs(cx - left) < r + half)
+            .map(([, cy, , height]) => cy - Math.max(height, ph) - 6),
+        );
+      const hide =
+        Math.abs(anchor.z) > 1 ||
+        left < half ||
+        left > w - half ||
+        base - top > ph * 2 + 20 ||
+        top < ph + (w < 720 ? 68 : 88) ||
+        top > h - 60 ||
+        overlap();
+      el.style.setProperty("--rise", (below ? 0 : base - top) + "px");
+      el.style.visibility = hide ? "hidden" : "";
+      if (!hide) occupied.push([left, top, half, ph]);
+      el.style.left = left + "px";
+      el.style.top = base + "px";
     });
     renderer.render(scene, camera);
   }
@@ -327,7 +422,7 @@ function mount(
       });
   }
   canvas.addEventListener("webglcontextrestored", render);
-  const cleanRoom = furnish(scene, render);
+  const room = furnish(scene, render, renderer);
   function aim(i: number, animate = true) {
     focus = i;
     const aspect = host.clientWidth / Math.max(1, host.clientHeight);
@@ -342,11 +437,13 @@ function mount(
           );
     const tilt =
       i < 0 ? (compact ? 0.63 : 0.425) : i === 2 ? 0.18 : i === 3 ? 0.88 : 0.68;
+    pose.angle = Math.atan2(Math.sin(pose.angle), Math.cos(pose.angle));
     gsap.to(pose, {
       x,
       z,
       span,
       tilt,
+      offset: i < 0 ? 165 : 0,
       y: i < 0 ? -130 : ([44, 36, -435, 18][i] ?? 35),
       angle:
         i < 0 ? 0.095 : i === 1 ? -0.38 : i === 3 ? 0.1 : x > 0 ? -0.34 : 0.34,
@@ -357,34 +454,94 @@ function mount(
     });
     render();
   }
+  let lastWidth = 0;
   const resize = new ResizeObserver(() => {
-    renderer.setSize(host.clientWidth, host.clientHeight, false);
-    aim(focus, false);
+    const width = host.clientWidth;
+    if (!width || !host.clientHeight) return;
+    renderer.setSize(width, host.clientHeight, false);
+    const layoutChanged = lastWidth < 720 !== width < 720;
+    if (!lastWidth || layoutChanged) aim(focus, false);
+    else render();
+    lastWidth = width;
   });
   resize.observe(host);
-  let drag: number | undefined,
-    start = 0,
-    moved = false;
+
+  const pointers = new Map<number, T.Vector2>();
+  let moved = false;
+  const origin = new T.Vector2();
+  function zoom(factor: number) {
+    const aspect = host.clientWidth / host.clientHeight;
+    pose.span = T.MathUtils.clamp(
+      pose.span * factor,
+      Math.max(105, aspect * 88),
+      Math.max(1750, aspect * 1550),
+    );
+    render();
+  }
+  function pan(dx: number, dy: number) {
+    const step = pose.span / host.clientWidth;
+    const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const up = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const shift = right
+      .multiplyScalar(-dx * step)
+      .addScaledVector(up, dy * step);
+    pose.x = T.MathUtils.clamp(pose.x + shift.x, -850, 1160);
+    pose.y = T.MathUtils.clamp(pose.y + shift.y, -475, 320 - pose.offset);
+    pose.z = T.MathUtils.clamp(pose.z + shift.z, -230, 360);
+  }
+  canvas.oncontextmenu = (e) => e.preventDefault();
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    gsap.killTweensOf(pose);
+    zoom(
+      Math.exp(
+        T.MathUtils.clamp(
+          e.deltaY * (e.deltaMode ? 0.035 : e.ctrlKey ? 0.012 : 0.0016),
+          -0.45,
+          0.45,
+        ),
+      ),
+    );
+  };
   canvas.onpointerdown = (e) => {
-    drag = e.clientX;
-    start = pose.angle;
-    moved = false;
+    if (!pointers.size) {
+      origin.set(e.clientX, e.clientY);
+      moved = false;
+    } else moved = true;
+    pointers.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = (e) => {
-    if (drag === undefined) return;
-    const delta = e.clientX - drag;
-    if (Math.abs(delta) > 4) {
-      gsap.killTweensOf(pose);
-      moved = true;
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const next = new T.Vector2(e.clientX, e.clientY);
+    if (!moved && origin.distanceTo(next) < 4) return;
+    moved = true;
+    gsap.killTweensOf(pose);
+    const dx = next.x - prev.x,
+      dy = next.y - prev.y;
+    const other = Array.from(pointers.values()).find((p) => p !== prev);
+    if (other) {
+      pan(dx / 2, dy / 2);
+      zoom(
+        Math.max(8, prev.distanceTo(other)) /
+          Math.max(8, next.distanceTo(other)),
+      );
+    } else if (e.buttons & 2 || e.shiftKey) pan(dx, dy);
+    else {
+      const speed = 5 / Math.min(1050, Math.max(540, host.clientWidth));
+      pose.angle -= dx * speed;
+      pose.tilt = T.MathUtils.clamp(
+        pose.tilt + dy * speed * 0.66,
+        pose.y < -295 ? 0.04 : 0.14,
+        1.49,
+      );
     }
-    if (!moved) return;
-    const limit = focus < 0 ? 0.19 : 0.85;
-    pose.angle = T.MathUtils.clamp(start - delta * 0.004, -limit, limit);
+    prev.copy(next);
     render();
   };
-  canvas.onlostpointercapture = () => {
-    drag = undefined;
+  canvas.onlostpointercapture = (e) => {
+    pointers.delete(e.pointerId);
   };
   const ray = new T.Raycaster();
   canvas.onclick = (e) => {
@@ -402,13 +559,15 @@ function mount(
   };
   return {
     aim,
+    render,
     dispose() {
       disposed = true;
       resize.disconnect();
       cancelAnimationFrame(frame);
       gsap.killTweensOf(pose);
       canvas.removeEventListener("webglcontextrestored", render);
-      cleanRoom();
+      label.dispose();
+      room.dispose();
       scene.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.geometry.dispose();
@@ -464,13 +623,16 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
         e.target instanceof HTMLSelectElement
       )
         return;
-      if (e.key === "Escape") select(-1);
+      if (e.key === "Escape") {
+        select(-1);
+        view?.aim(-1);
+      }
       if (e.key === "ArrowRight") select((n) => (n + 1) % 9);
       if (e.key === "ArrowLeft") select((n) => (n <= 0 ? 8 : n - 1));
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [view]);
   const rows = [
     [
       "Контроллер",
@@ -521,6 +683,7 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
     }),
   ];
   const link = useContext(LinkContext);
+  useEffect(() => view?.render(), [view, pins]);
   const caption = rows[selected];
   return (
     <div className="pv-rig">
@@ -568,7 +731,7 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
                 ? link === "live" || selected === 3
                   ? caption[1] + " · " + caption[2]
                   : linkLabel[link] + " · данные устарели"
-                : "Выбери компонент или потяни сцену"}
+                : "Потяни для вращения · Колесо или щипок для зума"}
             </span>
           </div>
           <div className="room-controls">

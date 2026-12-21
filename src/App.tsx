@@ -1,9 +1,14 @@
+import { Uptime } from "./ui/Uptime";
 import { useContext } from "react";
 import { LinkContext } from "./link";
 import { useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import {
   ArrowUpRight,
+  Sprout,
+  SlidersHorizontal,
+  Cpu,
+  Waves,
   ChevronDown,
   Plus,
   Check,
@@ -128,7 +133,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
       gsap.from(".pv-sheet", {
         opacity: 0,
         y: 8,
-        duration: 0.28,
+        duration: 0.18,
         ease: "power2.out",
         clearProps: "transform,opacity",
       });
@@ -136,15 +141,14 @@ export default function App({ state: s, send, demo, logout }: Props) {
         gsap.from(".pv-art", {
           opacity: 0,
           x: 18,
-          duration: 0.52,
+          duration: 0.24,
           ease: "power3.out",
           clearProps: "transform,opacity",
         });
         gsap.from(".pv-bars i", {
-          scaleY: 0,
-          transformOrigin: "bottom",
-          duration: 0.45,
-          stagger: 0.035,
+          height: 0,
+          duration: 0.22,
+          stagger: 0.012,
           ease: "power3.out",
           clearProps: "transform",
         });
@@ -562,7 +566,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
       )}
       <main className="pv-sheet">
         {page === 3 ? (
-          <System s={s} phase={phases[d.phase]} />
+          <System demo={demo} s={s} phase={phases[d.phase]} />
         ) : !plant && page !== 2 ? (
           <section className="pv-empty">
             <h1>{s.lastSeen ? "Растения" : "Подключение"}</h1>
@@ -576,9 +580,9 @@ export default function App({ state: s, send, demo, logout }: Props) {
           </section>
         ) : page === 0 ? (
           <Overview
-            key={id}
             state={s}
             plant={plant}
+            system={() => navigate(3)}
             water={() => show("water")}
             select={() => show("select")}
             choose={choose}
@@ -588,11 +592,13 @@ export default function App({ state: s, send, demo, logout }: Props) {
           />
         ) : page === 1 ? (
           <section className="pv-section">
-            {chooseButton}
-            <h1>Расписание</h1>
+            <div className="pv-section-head">
+              <h1>Расписание</h1>
+              {chooseButton}
+            </div>
             <div className="pv-between">
               <span className="pv-mono">
-                {zone(d.utcOffset)} · {s.rules.length} / 16
+                {zone(d.utcOffset)} · Правил {s.rules.length} из 16
               </span>
               {maxMl ? (
                 <button
@@ -609,6 +615,42 @@ export default function App({ state: s, send, demo, logout }: Props) {
                 calibration
               )}
             </div>
+            {!!rules.length && (
+              <section className="pv-plan" aria-label="План на неделю">
+                <div className="pv-between">
+                  <h2>План на неделю</h2>
+                  <span>
+                    {d.paused
+                      ? "На паузе"
+                      : !plant.available
+                        ? "Канал недоступен"
+                        : !d.clock
+                          ? "Ожидание времени"
+                          : d.empty
+                            ? "Нет воды"
+                            : "По активным правилам"}
+                  </span>
+                </div>
+                <div>
+                  {days.map((day, i) => {
+                    const dayRules = rules.filter(
+                      (r) => r.enabled && r.days & (1 << i),
+                    );
+                    return (
+                      <div key={day} data-planned={dayRules.length > 0}>
+                        <span>{day}</span>
+                        <b>
+                          {dayRules.length
+                            ? dayRules.reduce((sum, rule) => sum + rule.ml, 0)
+                            : "—"}
+                          {dayRules.length > 0 && <small> мл</small>}
+                        </b>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             {!d.clock && (
               <p>Часы не синхронизированы. Расписание ждёт точного времени.</p>
             )}
@@ -661,11 +703,16 @@ export default function App({ state: s, send, demo, logout }: Props) {
           </section>
         ) : (
           <section className="pv-section">
-            {chooseButton}
-            <h1>Настройки</h1>
+            <div className="pv-section-head">
+              <h1>Настройки</h1>
+              {chooseButton}
+            </div>
             <div className="pv-grid">
               <article>
-                <h2>Растения</h2>
+                <h2>
+                  <Sprout size={21} aria-hidden="true" />
+                  Растения
+                </h2>
                 {plant && (
                   <>
                     <p>
@@ -693,7 +740,10 @@ export default function App({ state: s, send, demo, logout }: Props) {
               </article>
               {plant && (
                 <article>
-                  <h2>Клапан {letter(id)}</h2>
+                  <h2>
+                    <SlidersHorizontal size={21} aria-hidden="true" />
+                    Клапан {letter(id)}
+                  </h2>
                   <p>
                     {plant.openUs} / {plant.closedUs} мкс · открытие / закрытие
                   </p>
@@ -723,7 +773,10 @@ export default function App({ state: s, send, demo, logout }: Props) {
                 </article>
               )}
               <article>
-                <h2>Насос</h2>
+                <h2>
+                  <Waves size={21} aria-hidden="true" />
+                  Насос
+                </h2>
                 <p>
                   {d.msPerMl
                     ? "≈ " +
@@ -737,7 +790,10 @@ export default function App({ state: s, send, demo, logout }: Props) {
                 {calibration}
               </article>
               <article>
-                <h2>Система</h2>
+                <h2>
+                  <Cpu size={21} aria-hidden="true" />
+                  Система
+                </h2>
                 <p>
                   {d.sensor ? "Датчик воды включён" : "Бак отмечается вручную"}
                   {d.manualEmpty ? " · пуст" : ""}
@@ -766,6 +822,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
                 )}
               </article>
             </div>
+            <Uptime offset={d.utcOffset} demo={demo} />
             <Logs s={s} />
           </section>
         )}

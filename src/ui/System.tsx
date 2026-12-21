@@ -1,3 +1,4 @@
+import { Uptime } from "./Uptime";
 import { useContext } from "react";
 import { LinkContext, linkLabel } from "../link";
 import { useRef, lazy, Suspense } from "react";
@@ -53,7 +54,16 @@ export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
     </div>
   );
 }
-export function System({ s, phase }: { s: State; phase: string }) {
+export function System({
+  s,
+  phase,
+  demo,
+}: {
+  s: State;
+  phase: string;
+  demo: boolean;
+}) {
+  const [open, setOpen] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
   const d = s.device;
   const items = [
@@ -80,7 +90,10 @@ export function System({ s, phase }: { s: State; phase: string }) {
         <LinkStatus s={s} />
         <button
           className="room-stats"
-          onClick={() => sheet.current?.showModal()}
+          onClick={() => {
+            setOpen(true);
+            sheet.current?.showModal();
+          }}
         >
           <Activity size={17} />
           Показания
@@ -92,6 +105,7 @@ export function System({ s, phase }: { s: State; phase: string }) {
       <dialog
         className="room-detail"
         ref={sheet}
+        onClose={() => setOpen(false)}
         aria-label="Показания системы"
       >
         <div className="pv-between">
@@ -171,6 +185,7 @@ export function System({ s, phase }: { s: State; phase: string }) {
           нет. При отключении сигнала последняя команда остаётся на экране до
           перезапуска.
         </p>
+        {open && <Uptime offset={d.utcOffset} demo={demo} />}{" "}
       </dialog>
     </section>
   );
