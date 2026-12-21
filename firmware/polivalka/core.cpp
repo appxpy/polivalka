@@ -24,8 +24,8 @@ bool valid(const Config& c) {
       return false;
   }
   for (const auto& r : c.rules)
-    if (r.used && (r.plant >= PLANTS || !r.days || r.days > 127 || r.minute >= 1440 || !r.ml || r.ml > 500 ||
-                   uint64_t(r.ml) * c.msPerMl > MAX_RUN_MS))
+    if (r.used && (r.plant >= PLANTS || !r.days || r.days > 127 || r.minute >= 1440 || !r.ml ||
+                   r.ml > 500 || uint64_t(r.ml) * c.msPerMl > MAX_RUN_MS))
       return false;
   return true;
 }
@@ -179,17 +179,12 @@ bool Engine::commit(const Config& c) {
   bool filled = !c.manualEmpty && cfg_.manualEmpty;
   cfg_ = c;
   if (becameEmpty)
-    notify("Вода закончилась. Насос остановлен, очередь отменена. Заполни ёмкость и отправь /tank full.",
-           true);
-  if (filled && !empty()) notify("Ёмкость заполнена. Новые поливы разрешены; отменённые не повторяются.");
+    notify(
+        "Вода закончилась. Насос остановлен, очередь отменена. Заполни ёмкость и отметь это в панели.",
+        true);
+  if (filled && !empty())
+    notify("Ёмкость заполнена. Новые поливы разрешены; отменённые не повторяются.");
   return true;
-}
-bool Engine::recordUpdate(uint32_t id) {
-  if (!id) return true;
-  if (id <= cfg_.lastUpdate) return false;
-  auto c = cfg_;
-  c.lastUpdate = id;
-  return commit(c);
 }
 bool Engine::empty() const { return cfg_.manualEmpty || sensorEmpty_; }
 void Engine::sensorEmpty(bool value) {
@@ -206,36 +201,23 @@ bool Engine::enqueue(unsigned plant, unsigned ml, int64_t epoch) {
   queue_.push_back({uint8_t(plant - 1), uint16_t(ml), uint32_t(uint64_t(ml) * cfg_.msPerMl), epoch});
   return true;
 }
-std::string Engine::water(unsigned plant, unsigned ml, uint32_t id, int64_t epoch) {
-  if (plant < 1 || plant > PLANTS) return "Номер растения: 1–5.";
-  if (exclusive()) return "Идёт ручной цикл.";
-  if (!readyForPump()) return "Настрой все подключённые клапаны.";
-  if (needsCalibration()) return "Сначала измерь расход.";
-  if (!available(plant - 1)) return "Сначала настрой клапан этого растения: /valve N OPEN CLOSE.";
-  if (!ml || ml > 500 || uint64_t(ml) * cfg_.msPerMl > MAX_RUN_MS)
-    return "Объём 1–500 мл, время не больше 300 секунд.";
-  if (fault_) return "Полив заблокирован из-за ошибки оборудования или памяти.";
-  if (cfg_.paused) return "Поливы на паузе. /resume";
-  if (empty()) return "Вода закончилась. Полив заблокирован.";
-  if (queue_.size() >= QUEUE_LIMIT) return "Очередь заполнена.";
-  if (id && id <= cfg_.lastUpdate) return "Эта команда уже обработана.";
-  if (!recordUpdate(id)) return "Ошибка памяти: полив не запущен.";
-  enqueue(plant, ml, epoch);
-  return "Добавлено в очередь: " + std::string(cfg_.plants[plant - 1].name) + ", " + std::to_string(ml) +
-         " мл (" + std::to_string(uint64_t(ml) * cfg_.msPerMl / 1000) + " с" +
-         (cfg_.calibrated ? ")." : "; расход пока расчётный).");
+bool Engine::water(unsigned plant, unsigned ml, int64_t epoch) {
+  if (plant < 1 || plant > PLANTS || !available(plant - 1)) return false;
+  if (fault_ || cfg_.paused || empty() || exclusive() || !readyForPump() || needsCalibration()) return false;
+  if (!ml || ml > 500 || uint64_t(ml) * cfg_.msPerMl > MAX_RUN_MS) return false;
+  return enqueue(plant, ml, epoch);
 }
-std::string Engine::manual(unsigned plant, Mode mode, unsigned amount, uint32_t id) {
-  if (mode != Mode::ValveTest && !readyForPump()) return "Настрой все подключённые клапаны.";
-  if (!available(plant - 1) || fault_ || empty() || cfg_.paused)
-    return "Запуск заблокирован. Проверь состояние блока.";
-  if (phase_ != Phase::Idle || !queue_.empty()) return "Контроллер занят.";
+
+bool Engine::manual(unsigned plant, Mode mode, unsigned amount) {
+  if (mode != Mode::ValveTest && !readyForPump()) return false;
+  if (!available(plant - 1) || fault_ || empty() || cfg_.paused) return false;
+  if (phase_ != Phase::Idle || !queue_.empty()) return false;
   if (!amount || mode == Mode::Volume || amount > (mode == Mode::Measure ? 5000u : MAX_RUN_MS / 1000))
-    return "Вне диапазона.";
-  if (!recordUpdate(id)) return "Повтор команды или ошибка памяти.";
+    return false;
   uint32_t duration = mode == Mode::Measure ? MEASURE_LIMIT : amount * 1000;
-  queue_.push_back({uint8_t(plant - 1), uint16_t(mode == Mode::Measure ? amount : 0), duration, 0, mode});
-  return {};
+  queue_.push_back(
+      {uint8_t(plant - 1), uint16_t(mode == Mode::Measure ? amount : 0), duration, 0, mode});
+  return true;
 }
 uint32_t Engine::measureStop(uint32_t now) {
   if (!exclusive()) return 0;
@@ -268,13 +250,12 @@ bool Engine::previewTune(bool closed, int delta) {
   moved_ = true;
   return true;
 }
-bool Engine::endTune(bool save, uint32_t now, uint32_t id) {
+bool Engine::endTune(bool save, uint32_t now) {
   if (phase_ != Phase::Tuning) return false;
   if (save) {
-    if (draft_.open == draft_.closed || (id && id <= cfg_.lastUpdate)) return false;
+    if (draft_.open == draft_.closed) return false;
     auto next = cfg_;
     next.plants[job_.plant] = draft_;
-    if (id) next.lastUpdate = id;
     if (!commit(next)) return false;
   }
   if (!moved_) {

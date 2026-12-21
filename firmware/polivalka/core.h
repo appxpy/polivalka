@@ -24,15 +24,12 @@ struct Config {
   uint32_t msPerMl = 500;
   int16_t utcOffset = 180;
   bool calibrated = false, paused = false, manualEmpty = false;
-  uint32_t lastUpdate = 0;
+  uint32_t lastUpdate = 0;  // Reserved for compatibility with existing NVS records.
 };
 Config defaults();
 bool valid(const Config&);
 std::vector<uint8_t> encode(const Config&);
 bool decode(const std::vector<uint8_t>&, Config&);
-inline bool ownerAllowed(int64_t sender, int64_t chat, int64_t owner) {
-  return owner > 0 && sender == owner && chat == owner;
-}
 struct Hardware {
   virtual ~Hardware() = default;
   virtual void pump(bool) = 0;
@@ -67,20 +64,19 @@ class Engine {
     return phase_ == Phase::Tuning || (active_ && job_.mode != Mode::Volume) ||
            (!queue_.empty() && queue_.front().mode != Mode::Volume);
   }
-  std::string manual(unsigned plant, Mode mode, unsigned amount, uint32_t id);
+  bool manual(unsigned plant, Mode mode, unsigned amount);
   uint32_t measureStop(uint32_t now);
 
   bool beginTune(unsigned plant, uint32_t now);
   bool previewTune(bool closed, int delta);
   bool tuningClosed() const { return tuningClosed_; }
   bool holdingValve() const { return phase_ == Phase::Tuning && moved_; }
-  bool endTune(bool save, uint32_t now, uint32_t id = 0);
+  bool endTune(bool save, uint32_t now);
   const Plant& draft() const { return draft_; }
   void boot();
   void tick(uint32_t now, int64_t epoch = 0);
-  std::string water(unsigned plant, unsigned ml, uint32_t update = 0, int64_t epoch = 0);
+  bool water(unsigned plant, unsigned ml, int64_t epoch = 0);
   bool commit(const Config&);
-  bool recordUpdate(uint32_t);
   void stop(const std::string& reason = "Остановлено");
   void sensorEmpty(bool);
   bool empty() const;
@@ -123,7 +119,4 @@ class Engine {
   void schedules(int64_t);
   bool enqueue(unsigned, unsigned, int64_t);
 };
-std::string execute(Engine&, const std::string&, uint32_t update = 0, int64_t epoch = 0);
-std::string status(const Engine&);
-std::string help();
 }  // namespace watering

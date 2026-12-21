@@ -16,3 +16,6 @@
 #endif
 static_assert(CONNECTED_CHANNELS >= 1 && CONNECTED_CHANNELS <= 5);
 constexpr int PUMP_GPIO = 27, I2C_SDA_GPIO = 21, I2C_SCL_GPIO = 22;
+#ifndef WATERING_GATEWAY_PROBE
+#define WATERING_GATEWAY_PROBE 0
+#endif
