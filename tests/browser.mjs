@@ -21,6 +21,15 @@ try {
   assert.equal(await cold.locator(".pv-plant-name").evaluate(
     (name) => name.getAnimations().length,
   ), 0);
+  await cold.evaluate(() => {
+    window.lensStates = new Set();
+    function sample() {
+      const lens = document.querySelector("[data-entrance=ready] .pv-legend .pv-lens");
+      if (lens) window.lensStates.add([lens.dataset.render, getComputedStyle(lens).opacity].join(":"));
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
   photo.resolve();
   await cold.locator("[data-entrance=ready] .pv-plant-name").waitFor();
   assert.equal(await cold.locator(".pv-legend").evaluate(
@@ -28,6 +37,12 @@ try {
       (animation) => animation instanceof CSSAnimation,
     ).length,
   ), 0);
+  await cold.locator(".pv-plant-name").evaluate(async (name) => {
+    await Promise.all(name.getAnimations().map((a) => a.finished));
+    await new Promise(requestAnimationFrame);
+  });
+  // The lens must not switch from native blur to GLSL when the title settles.
+  assert.equal(await cold.evaluate(() => window.lensStates.size), 1);
   await cold.close();
 
   for (const width of [320, 390, 1320]) {
