@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: Polivalka
   version: 1.0.0
@@ -23,6 +23,7 @@ paths:
           description: Сеанс создан
           headers:
             Set-Cookie:
+              required: true
               description: JWT в Secure HttpOnly SameSite=Strict cookie
               schema: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -34,7 +35,12 @@ paths:
       description: Нужен Origin того же сайта.
       security: [{session: []}]
       responses:
-        '204': {description: Сеанс завершён}
+        '204':
+          description: Сеанс завершён
+          headers:
+            Set-Cookie:
+              required: true
+              schema: {type: string}
         default: {$ref: '#/components/responses/Error'}
   /api/uptime:
     get:
@@ -54,17 +60,15 @@ paths:
                 type: object
                 required: [now, since, gaps]
                 properties:
-                  now: {type: integer}
-                  since: {type: [integer, 'null']}
+                  now: {type: integer, format: int64}
+                  since: {type: integer, format: int64, nullable: true}
                   gaps:
                     type: array
                     items:
                       type: array
                       minItems: 2
                       maxItems: 2
-                      prefixItems:
-                        - {type: integer}
-                        - {type: [integer, 'null']}
+                      items: {type: integer, format: int64, nullable: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         default: {$ref: '#/components/responses/Error'}
   /api/state:
@@ -124,17 +128,18 @@ paths:
       deprecated: true
       summary: Опубликовать снимок ESP32 и забрать команду
       description: |
-        В рабочей установке используется WSS /polivalka/device с теми же JSON-схемами. POST доступен только в режиме D1.
+        В рабочей установке используется WSS /polivalka/device с теми же JSON-схемами. Эта операция описывает формат сообщений. HTTP-вызовы отключены.
         Контроллер передаёт результат предыдущей команды с исходным id.
         Перед выполнением сверяет ограничения с текущим состоянием оборудования.
         Повторная доставка одного id не должна повторно запускать насос.
-      security: [{device: []}]
+      security: [{deviceKey: []}]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [snapshot]
               properties:
                 snapshot: {$ref: '#/components/schemas/Snapshot'}
@@ -162,7 +167,7 @@ components:
       type: http
       scheme: bearer
       description: Личный ключ владельца.
-    device:
+    deviceKey:
       type: http
       scheme: bearer
       description: Ключ ESP32, доступ только к синхронизации.
@@ -202,12 +207,9 @@ components:
           required: [online, lastSeen, pending, result]
           properties:
             online: {type: boolean, description: С последнего снимка прошло не более 10 секунд.}
-            lastSeen: {type: [integer, 'null'], format: int64, description: Время получения снимка или null до первой связи.}
+            lastSeen: {type: integer, nullable: true, format: int64, description: Время получения снимка или null до первой связи.}
             pending: {$ref: '#/components/schemas/NullableCommand'}
-            result:
-              oneOf:
-                - {$ref: '#/components/schemas/Result'}
-                - {type: 'null'}
+            result: {nullable: true, allOf: [{$ref: '#/components/schemas/Result'}]}
     Snapshot:
       type: object
       required: [device, channels, rules, history]
@@ -241,16 +243,13 @@ components:
             additionalProperties: false
             required: [lastUs, pwm]
             properties:
-              lastUs: {type: [integer, 'null'], minimum: 1000, maximum: 2000}
-              pwm: {type: [boolean, 'null'], description: null при неизвестном состоянии}
+              lastUs: {type: integer, nullable: true, minimum: 1000, maximum: 2000}
+              pwm: {type: boolean, nullable: true, description: null при неизвестном состоянии}
         phase:
           type: string
           enum: [idle, preparing, opening, pumping, draining, releasing, fault, tuning]
-        mode: {enum: [volume, timed, measure, valveTest, null]}
-        activeChannel:
-          oneOf:
-            - {$ref: '#/components/schemas/ChannelId'}
-            - {type: 'null'}
+        mode: {type: string, nullable: true, enum: [volume, timed, measure, valveTest]}
+        activeChannel: {type: integer, nullable: true, minimum: 0, maximum: 4}
         draft:
           type: object
           additionalProperties: false
@@ -267,9 +266,9 @@ components:
         clock: {type: boolean, description: Время контроллера синхронизировано.}
         utcOffset: {$ref: '#/components/schemas/Offset'}
         queued: {type: integer, minimum: 0, maximum: 8}
-        msPerMl: {type: [integer, 'null'], minimum: 1, maximum: 60000, description: Общий коэффициент или null до калибровки.}
-        remainingMs: {type: [integer, 'null'], minimum: 0, maximum: 300000, description: Остаток по локальному таймеру или null.}
-        measuredMs: {type: [integer, 'null'], minimum: 1, maximum: 59999, description: Время успешного ручного замера до сохранения.}
+        msPerMl: {type: integer, nullable: true, minimum: 1, maximum: 60000, description: Общий коэффициент или null до калибровки.}
+        remainingMs: {type: integer, nullable: true, minimum: 0, maximum: 300000, description: Остаток по локальному таймеру или null.}
+        measuredMs: {type: integer, nullable: true, minimum: 1, maximum: 59999, description: Время успешного ручного замера до сохранения.}
     Channel:
       type: object
       additionalProperties: false
@@ -308,93 +307,161 @@ components:
     Dose: {type: integer, minimum: 1, maximum: 500, description: Требуется калибровка и ml × msPerMl ≤ 300000.}
     Pulse: {type: integer, minimum: 1000, maximum: 2000, description: Ширина импульса в мкс.}
     NullableCommand:
-      oneOf:
+      nullable: true
+      allOf:
         - {$ref: '#/components/schemas/Command'}
-        - {type: 'null'}
     Command:
+      oneOf:
+        - {$ref: '#/components/schemas/StopCommand'}
+        - {$ref: '#/components/schemas/PlantRemoveCommand'}
+        - {$ref: '#/components/schemas/TuneBeginCommand'}
+        - {$ref: '#/components/schemas/TunePreviewCommand'}
+        - {$ref: '#/components/schemas/WaterCommand'}
+        - {$ref: '#/components/schemas/TimedCommand'}
+        - {$ref: '#/components/schemas/MeasureCommand'}
+        - {$ref: '#/components/schemas/TankCommand'}
+        - {$ref: '#/components/schemas/TimezoneCommand'}
+        - {$ref: '#/components/schemas/RuleDeleteCommand'}
+        - {$ref: '#/components/schemas/RenameCommand'}
+        - {$ref: '#/components/schemas/ValveCommand'}
+        - {$ref: '#/components/schemas/RuleSetCommand'}
+    StopCommand:
       type: object
+      additionalProperties: false
       required: [id, channel, type]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         channel: {$ref: '#/components/schemas/ChannelId'}
-        type: {type: string}
-      unevaluatedProperties: false
-      oneOf:
-        - description: Остановить с паузой, снять паузу, завершить замер или проверить клапан без насоса.
+        type: {type: string, enum: [stop, resume, measureStop, valveTest]}
+    PlantRemoveCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [plantRemove]}
+    TuneBeginCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [tuneBegin, tuneSave, tuneCancel]}
+    TunePreviewCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, payload]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [tunePreview]}
+        payload:
+          type: object
+          additionalProperties: false
+          required: [closed, delta]
           properties:
-            type: {enum: [stop, resume, measureStop, valveTest]}
-        - description: Удалить растение из указанного слота.
+            closed: {type: boolean}
+            delta: {type: integer, minimum: -100, maximum: 100}
+    WaterCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, value]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [water]}
+        value: {$ref: '#/components/schemas/Dose'}
+    TimedCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, value]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [timed]}
+        value: {type: integer, minimum: 1, maximum: 300, description: Секунды работы насоса.}
+    MeasureCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, value]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [measure, calibrate]}
+        value: {type: integer, minimum: 1, maximum: 5000, description: Миллилитры.}
+    TankCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, value]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [tank]}
+        value: {type: integer, minimum: 0, maximum: 1, description: "1 — отметить пустым, 0 — снять ручную блокировку."}
+    TimezoneCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, value]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [timezone]}
+        value: {$ref: '#/components/schemas/Offset'}
+    RuleDeleteCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, value]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [ruleDelete]}
+        value: {$ref: '#/components/schemas/Slot'}
+    RenameCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, payload]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [rename, plantAdd]}
+        payload:
+          type: object
+          additionalProperties: false
+          required: [name]
           properties:
-            type: {const: plantRemove}
-        - description: Начать настройку без движения, сохранить или отменить.
+            name: {type: string, minLength: 1, maxLength: 47, description: До 47 байт UTF-8 без управляющих символов. Требуется хотя бы один непробельный символ.}
+    ValveCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, payload]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [valve]}
+        payload:
+          type: object
+          additionalProperties: false
+          required: [openUs, closedUs]
           properties:
-            type: {enum: [tuneBegin, tuneSave, tuneCancel]}
-        - required: [payload]
-          description: Немедленно подать импульс выбранной точки с поправкой. Ноль выбирает точку без поправки.
+            openUs: {$ref: '#/components/schemas/Pulse'}
+            closedUs: {$ref: '#/components/schemas/Pulse'}
+    RuleSetCommand:
+      type: object
+      additionalProperties: false
+      required: [id, channel, type, payload]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        channel: {$ref: '#/components/schemas/ChannelId'}
+        type: {type: string, enum: [ruleSet]}
+        payload:
+          type: object
+          additionalProperties: false
+          required: [id, minute, days, ml, enabled]
           properties:
-            type: {const: tunePreview}
-            payload:
-              type: object
-              additionalProperties: false
-              required: [closed, delta]
-              properties:
-                closed: {type: boolean}
-                delta: {type: integer, minimum: -100, maximum: 100}
-        - required: [value]
-          properties:
-            type: {const: water}
-            value: {$ref: '#/components/schemas/Dose'}
-        - required: [value]
-          properties:
-            type: {const: timed}
-            value: {type: integer, minimum: 1, maximum: 300, description: Секунды работы насоса.}
-        - required: [value]
-          description: measure — целевая отметка на стакане, calibrate — фактический объём для measuredMs.
-          properties:
-            type: {enum: [measure, calibrate]}
-            value: {type: integer, minimum: 1, maximum: 5000, description: Миллилитры.}
-        - required: [value]
-          properties:
-            type: {const: tank}
-            value: {type: integer, enum: [0, 1], description: "1 — отметить пустым, 0 — снять ручную блокировку."}
-        - required: [value]
-          properties:
-            type: {const: timezone}
-            value: {$ref: '#/components/schemas/Offset'}
-        - required: [value]
-          properties:
-            type: {const: ruleDelete}
-            value: {$ref: '#/components/schemas/Slot'}
-        - required: [payload]
-          properties:
-            type: {enum: [rename, plantAdd]}
-            payload:
-              type: object
-              additionalProperties: false
-              required: [name]
-              properties:
-                name: {type: string, minLength: 1, maxLength: 47, description: До 47 байт UTF-8 без управляющих символов. Требуется хотя бы один непробельный символ.}
-        - required: [payload]
-          description: Сохранить две разные точки без движения привода.
-          properties:
-            type: {const: valve}
-            payload:
-              type: object
-              additionalProperties: false
-              required: [openUs, closedUs]
-              properties:
-                openUs: {$ref: '#/components/schemas/Pulse'}
-                closedUs: {$ref: '#/components/schemas/Pulse'}
-        - required: [payload]
-          properties:
-            type: {const: ruleSet}
-            payload:
-              type: object
-              additionalProperties: false
-              required: [id, minute, days, ml, enabled]
-              properties:
-                id: {type: integer, minimum: 0, maximum: 16, description: "0 — создать, 1–16 — заменить запись."}
-                minute: {$ref: '#/components/schemas/Minute'}
-                days: {$ref: '#/components/schemas/Days'}
-                ml: {$ref: '#/components/schemas/Dose'}
-                enabled: {type: boolean}
+            id: {type: integer, minimum: 0, maximum: 16, description: "0 — создать, 1–16 — заменить запись."}
+            minute: {$ref: '#/components/schemas/Minute'}
+            days: {$ref: '#/components/schemas/Days'}
+            ml: {$ref: '#/components/schemas/Dose'}
+            enabled: {type: boolean}

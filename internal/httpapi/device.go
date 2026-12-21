@@ -1,0 +1,120 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"github.com/appxpy/polivalka/internal/api"
+	"github.com/appxpy/polivalka/internal/watering"
+	"github.com/coder/websocket"
+)
+
+const heartbeatTimeout = 6 * time.Second
+
+type device struct {
+	token  string
+	store  watering.Store
+	mu     sync.Mutex
+	active *websocket.Conn
+	online atomic.Bool
+}
+
+func (d *device) replace(next *websocket.Conn) {
+	d.mu.Lock()
+	old := d.active
+	d.online.Store(false)
+	d.active = next
+	d.mu.Unlock()
+	if old != nil {
+		old.CloseNow()
+	}
+}
+
+func (d *device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(16384)
+	ctx, cancel := context.WithTimeout(r.Context(), heartbeatTimeout)
+	defer cancel()
+	kind, key, err := ws.Read(ctx)
+	if err != nil || kind != websocket.MessageText || !equal(string(key), d.token) {
+		return
+	}
+	d.replace(ws)
+	defer func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.active == ws {
+			d.online.Store(false)
+			d.active = nil
+		}
+	}()
+	if err := ws.Write(ctx, websocket.MessageText, []byte("ready")); err != nil {
+		return
+	}
+	cancel()
+	for d.exchange(r.Context(), ws) {
+	}
+}
+
+func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
+	ctx, cancel := context.WithTimeout(parent, heartbeatTimeout)
+	defer cancel()
+	kind, body, err := ws.Read(ctx)
+	if err != nil || kind != websocket.MessageText {
+		return false
+	}
+	var packet api.SyncDeviceReq
+	if !utf8.Valid(body) || json.Unmarshal(body, &packet) != nil || packet.Validate() != nil || !validSnapshot(packet.Snapshot) {
+		slog.Warn("device packet rejected")
+		return false
+	}
+	// Only persist the validated representation, including the final value
+	// of each field. Never forward the original untrusted JSON to PostgreSQL.
+	data, err := packet.MarshalJSON()
+	if err != nil {
+		return false
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.active != ws {
+		return false
+	}
+	cmd, err := d.store.Exchange(ctx, data)
+	if err != nil {
+		slog.Error("device exchange failed")
+		return false
+	}
+	d.online.Store(true)
+	reply, err := json.Marshal(struct {
+		Command json.RawMessage `json:"command"`
+	}{cmd})
+	return err == nil && ws.Write(ctx, websocket.MessageText, reply) == nil
+}
+
+func validSnapshot(s api.Snapshot) bool {
+	var channels [5]bool
+	for _, ch := range s.Channels {
+		if channels[ch.ID] || !watering.ValidName(ch.Name) {
+			return false
+		}
+		channels[ch.ID] = true
+	}
+	var rules [17]bool
+	for _, r := range s.Rules {
+		if rules[r.ID] {
+			return false
+		}
+		rules[r.ID] = true
+	}
+	return true
+}

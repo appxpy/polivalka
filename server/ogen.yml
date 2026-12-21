@@ -1,0 +1,4 @@
+generator:
+  features:
+    disable_all: true
+    enable: [paths/server]
