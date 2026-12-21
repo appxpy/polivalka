@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { LinkContext, linkLabel } from "../link";
 import { useRef, lazy, Suspense } from "react";
 const Rig = lazy(() => import("./Rig"));
 import { useEffect, useState } from "react";
@@ -14,6 +16,7 @@ function stamp(at: number) {
   });
 }
 export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
+  const link = useContext(LinkContext);
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 1000);
@@ -26,8 +29,16 @@ export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
   return (
     <div>
       <div className="pv-status">
-        <i className={label || !s.online ? "muted" : ""} />
-        {label || (s.online ? "На связи" : "Нет связи")}
+        <i
+          className={
+            label || link === "offline"
+              ? "muted"
+              : link === "delayed"
+                ? "muted delayed"
+                : ""
+          }
+        />
+        {label || linkLabel[link]}
         <span className="pv-ping" title="Последний обмен ESP32 с сервером">
           <Activity size={16} />
           Пинг {s.device.pingMs == null ? "—" : s.device.pingMs + " мс"}
@@ -36,8 +47,7 @@ export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
       <div className="pv-beat">
         Хартбит ·{" "}
         {s.lastSeen
-          ? stamp(s.lastSeen) +
-            (age !== null && age < 60 ? " · " + age + " с назад" : "")
+          ? stamp(s.lastSeen) + (age !== null ? " · " + age + " с назад" : "")
           : "ещё не получен"}
       </div>
     </div>

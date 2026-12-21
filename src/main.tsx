@@ -1,3 +1,4 @@
+import { LinkContext, useLink } from "./link";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef } from "react";
 import "@fontsource-variable/manrope";
@@ -135,7 +136,13 @@ function Root() {
       "Контроллер не подтвердил команду. Проверь состояние перед повтором.",
     );
   }
-  if (s) return <App state={s} demo={!!demo} send={send} logout={logout} />;
+  const link = useLink(s);
+  if (s)
+    return (
+      <LinkContext.Provider value={link}>
+        <App state={s} demo={!!demo} send={send} logout={logout} />
+      </LinkContext.Provider>
+    );
   return (
     <main className="login">
       <form

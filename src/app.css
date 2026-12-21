@@ -1430,3 +1430,4 @@ body:has(.pv) {
     top: calc(100% + 47px);
   }
 }
+.pv-status i.muted.delayed { background: #df8b26; }

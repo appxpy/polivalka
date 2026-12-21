@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { LinkContext } from "../link";
 import { LinkStatus } from "./System";
 import { useState } from "react";
 import { ArrowUpRight, Plus } from "lucide-react";
@@ -89,17 +91,18 @@ export function Overview({
       : /бонс|bonsai/i.test(plant.name)
         ? "bonsai"
         : null;
-  const unavailable = !state.online
-    ? "Нет связи"
-    : d.phase === "fault"
-      ? "Ошибка контроллера"
-      : !plant.available
-        ? "Канал недоступен"
-        : d.paused
-          ? "На паузе"
-          : d.empty
-            ? "Нет воды"
-            : null;
+  const unavailable =
+    useContext(LinkContext) === "offline"
+      ? "Нет связи"
+      : d.phase === "fault"
+        ? "Ошибка контроллера"
+        : !plant.available
+          ? "Канал недоступен"
+          : d.paused
+            ? "На паузе"
+            : d.empty
+              ? "Нет воды"
+              : null;
   const desc =
     unavailable ||
     (!d.clock ? "Часы не настроены" : !d.msPerMl ? "Нужен замер" : null);

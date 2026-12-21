@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { LinkContext, linkLabel } from "../link";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { furnish } from "./Room";
 import { ChevronLeft, ChevronRight, Scan, Tags, RotateCcw } from "lucide-react";
@@ -518,6 +520,7 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
       ];
     }),
   ];
+  const link = useContext(LinkContext);
   const caption = rows[selected];
   return (
     <div className="pv-rig">
@@ -549,7 +552,9 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
                   title
                 )}
               </strong>
-              <small>{!s.online && i !== 3 ? "Нет связи" : value}</small>
+              <small>
+                {link !== "live" && i !== 3 ? linkLabel[link] : value}
+              </small>
             </button>
           ))
         )}
@@ -560,9 +565,9 @@ export default function Rig({ s, phase }: { s: State; phase: string }) {
             <b>{caption ? caption[0] : "Вся система"}</b>
             <span>
               {caption
-                ? s.online || selected === 3
+                ? link === "live" || selected === 3
                   ? caption[1] + " · " + caption[2]
-                  : "Нет связи · данные устарели"
+                  : linkLabel[link] + " · данные устарели"
                 : "Выбери компонент или потяни сцену"}
             </span>
           </div>

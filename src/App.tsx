@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { LinkContext } from "./link";
 import { useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import {
@@ -97,7 +99,8 @@ export default function App({ state: s, send, demo, logout }: Props) {
   const rules = s.rules
     .filter((r) => r.channel === id)
     .sort((a, b) => a.minute - b.minute);
-  const blocked = !s.online || !!waiting || !!s.pending;
+  const offline = useContext(LinkContext) === "offline";
+  const blocked = offline || !!waiting || !!s.pending;
   const busy = d.phase !== "idle" || d.queued > 0;
   const running = busy && d.phase !== "fault";
   const measuring = d.mode === "measure" && d.phase === "pumping";
@@ -211,7 +214,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
     args: Partial<Request> = {},
     channel = id,
   ) {
-    if ((blocked && type !== "stop") || !s.online) return;
+    if ((blocked && type !== "stop") || offline) return;
     const parsed = commandSchema.safeParse({
       type,
       channel,
@@ -288,7 +291,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
     }
   }
   const title = panel ? titles[panel] : "";
-  const status = !s.online
+  const status = offline
     ? "Нет связи"
     : d.phase === "fault"
       ? "Ошибка контроллера"
@@ -300,7 +303,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
   const stop = (
     <button
       className="pv-stop"
-      disabled={!s.online || waiting === "stop"}
+      disabled={offline || waiting === "stop"}
       onClick={() => issue("stop", {}, active)}
     >
       Стоп и пауза
@@ -399,7 +402,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
                     : "Проверь бак и датчик воды"}
             </small>
           </div>
-          {s.online &&
+          {!offline &&
             d.phase !== "fault" &&
             (d.paused ? (
               <button
@@ -1110,7 +1113,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
                 </button>
               </>
             )}
-            {!s.online && <small>Нет связи с контроллером</small>}
+            {offline && <small>Нет связи с контроллером</small>}
             {notice}
           </form>
         )}

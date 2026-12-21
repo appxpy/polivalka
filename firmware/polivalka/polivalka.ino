@@ -510,21 +510,10 @@ void loop() {
   }
   String data;
   serializeJson(packet, data);
-  static unsigned failures = 0;
-  static uint32_t lastRejoin = 0;
-  if (failures >= 3 && uint32_t(millis() - lastRejoin) > 60000) {
-    failures = 0;
-    lastRejoin = millis();
-    socketClient.stop();
-    Serial.println("WiFi rejoin after repeated WSS failures");
-    WiFi.disconnect(false, false, 500);
-    WiFi.reconnect();
-    delay(500);
-    return;
-  }
+  // Only LinkRecovery handles Wi-Fi loss. A failed WSS exchange may belong
+  // to the previous association, even if a new IP has already arrived.
   if (!tls.connected()) {
     if (!openSocket()) {
-      ++failures;
       Serial.printf("WSS connect failed RSSI=%d\n", int(WiFi.RSSI()));
       socketClient.stop();
       delay(1000);
@@ -538,7 +527,6 @@ void loop() {
   const bool parsed = exchangeFrame(data, body) && !deserializeJson(reply, body);
   JsonVariantConst command = reply.as<JsonObjectConst>()["command"];
   const bool success = parsed && !command.isUnbound() && (command.isNull() || command.is<JsonObjectConst>());
-  failures = success ? 0 : failures + 1;
   const uint32_t elapsed = millis() - sent;
   static unsigned exchanges = 0;
   if (!success || elapsed > 500 || exchanges++ % 15 == 0)
