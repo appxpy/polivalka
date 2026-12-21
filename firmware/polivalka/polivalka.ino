@@ -398,6 +398,14 @@ bool openSocket() {
 LinkRecovery recovery;
 void startStation() {
   WiFi.mode(WIFI_STA);
+  // Limit TX on this ESP32-D0WD-V3 rev 3.1 module (ESP-IDF issue 19621).
+  // The driver uses quarter-dBm units. Reapply after each STA restart.
+  constexpr int8_t txLimit = 34;
+  int8_t actual = 0;
+  const auto setTx = esp_wifi_set_max_tx_power(txLimit);
+  const auto getTx = esp_wifi_get_max_tx_power(&actual);
+  Serial.printf("WiFi TX set=%s read=%s limit=%.2f dBm\n",
+                esp_err_to_name(setTx), esp_err_to_name(getTx), actual / 4.0);
   if (esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW20) != ESP_OK)
     Serial.println("WiFi bandwidth unchanged");
   WiFi.setAutoReconnect(true);
@@ -446,7 +454,7 @@ void checkGateway() {
   if (started) return;
   started = true;
   esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
-  config.count = 120;
+  config.count = 600;
   config.timeout_ms = 750;
   const auto gateway = WiFi.gatewayIP();
   if (!ipaddr_aton(gateway.toString().c_str(), &config.target_addr)) return;
@@ -462,7 +470,7 @@ void checkGateway() {
   hooks.on_ping_end = [](esp_ping_handle_t session, void*) {
     uint32_t received=0;
     esp_ping_get_profile(session, ESP_PING_PROF_REPLY, &received, sizeof(received));
-    Serial.printf("Gateway replies %u/120\n", unsigned(received));
+    Serial.printf("Gateway replies %u/600\n", unsigned(received));
     esp_ping_delete_session(session);
   };
   esp_ping_handle_t session = nullptr;
