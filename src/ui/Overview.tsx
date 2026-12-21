@@ -1,3 +1,4 @@
+import { usePlantMotion } from "../motion";
 import { useRef, useContext, useState, useEffect } from "react";
 import { LinkContext } from "../link";
 import { LinkStatus } from "./System";
@@ -122,6 +123,8 @@ export function Overview({
   blocked: boolean;
   system: () => void;
 }) {
+  const hero = useRef<HTMLElement>(null);
+  usePlantMotion(hero, plant.id, plant.name);
   const channels = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -223,7 +226,7 @@ export function Overview({
         </div>
         <LinkStatus s={state} label={unavailable} />
       </div>
-      <section className="pv-hero" key={plant.id}>
+      <section ref={hero} className="pv-hero" key={plant.id}>
         <div className="pv-intro">
           <h1
             className={
@@ -238,7 +241,13 @@ export function Overview({
               onClick={select}
               aria-label={"Выбрать растение, сейчас " + plant.name}
             >
-              {plant.name}
+              <span
+                className="pv-plant-name"
+                aria-hidden="true"
+                key={plant.name}
+              >
+                {plant.name}
+              </span>
               <ChevronDown aria-hidden="true" />
             </button>
           </h1>
@@ -281,6 +290,7 @@ export function Overview({
               />
             ) : null}
           </div>
+          <div className="pv-wipe" aria-hidden="true" />
           {image && <PortraitViewer src={src} name={plant.name} />}
           <div className="pv-legend">
             <span className="pv-mono">

@@ -19,6 +19,24 @@ try {
       new URL("/#demo", process.env.BASE_URL || "http://127.0.0.1:4173").href,
     );
     const button = (name) => page.getByRole("button", { name, exact: true });
+    await page.locator(".pv-brand").waitFor();
+    assert.equal(await page.locator(".pv-plant-name span").count(), 0);
+    if (width === 1320) {
+      // Change OS preference with the UI mounted, then interrupt the timeline.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.locator(".pv-plant-name span").first().waitFor();
+      await button("B · Монстера").click();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page
+        .locator(".pv-plant-name span")
+        .first()
+        .waitFor({ state: "detached" });
+      assert.equal(
+        await page.locator(".pv-plant-name").textContent(),
+        "Монстера",
+      );
+      await button("A · Фикус").click();
+    }
     await button("B · Монстера").click();
     await page
       .getByRole("heading", { name: /Монстера/ })

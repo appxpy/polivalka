@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import { useState } from "react";
 import { session } from "../client";
 import "../login.css";
@@ -24,7 +25,7 @@ export function Login({ onLogin }: { onLogin: () => void }) {
         }}
       >
         <div>
-          <img src="/mark.svg" width="56" alt="" /> polivalka
+          <Brand />
         </div>
         <h1>Управление поливом</h1>
         <label>

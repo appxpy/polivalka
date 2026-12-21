@@ -37,7 +37,31 @@
         width: 60px;
         height: 25px;
       }
+      .boot strong {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.36em;
+        letter-spacing: -0.055em;
+        color: #20221f;
+        font:
+          800 36px/1.3 "Manrope Variable",
+          system-ui,
+          sans-serif;
+        overflow: clip;
+      }
+      .boot b {
+        font-weight: inherit;
+      }
       @media (prefers-reduced-motion: no-preference) {
+        .boot b {
+          animation: lift 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+        }
+        @keyframes lift {
+          from {
+            opacity: 0.12;
+            transform: translateY(80%);
+          }
+        }
         .boot img {
           animation: breathe 1.4s ease-in-out infinite alternate;
         }
@@ -55,7 +79,11 @@
   <body style="margin: 0">
     <div id="root"></div>
     <div class="boot" role="status">
-      <img src="/mark.svg" width="60" height="25" alt="Polivalka" />
+      <strong
+        ><img src="/mark.svg" width="60" height="25" alt="" /><b
+          >polivalka</b
+        ></strong
+      >
       Подключаемся…
     </div>
     <script type="module" src="/src/main.tsx"></script>

@@ -37,7 +37,10 @@ function Root() {
     if (!error) return null;
     return (
       <main className="boot" role="status">
-        <img src="/mark.svg" width="60" height="25" alt="Polivalka" />
+        <strong>
+          <img src="/mark.svg" width="60" height="25" alt="" />
+          <b>polivalka</b>
+        </strong>
         Нет ответа. Пробуем снова…
       </main>
     );

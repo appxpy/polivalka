@@ -1,6 +1,7 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { Sprout, CalendarDays, Settings2, Box, Power } from "lucide-react";
-import gsap from "gsap";
+import { Brand } from "./ui/Brand";
+import { usePageMotion } from "./motion";
 import type { State } from "../shared/api";
 import { useController, type Send } from "./useController";
 import { phases } from "./format";
@@ -30,41 +31,9 @@ export default function App({ state: s, send, demo, logout }: Props) {
 
   const [page, setPage] = useState(currentPage);
   const controller = useController(s, send, () => go("/"));
-  const { id, plant, choose, blocked, show, dialog } = controller;
+  const { plant, choose, blocked, show, dialog } = controller;
   const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const ctx = gsap.context(() => {
-      gsap.from(".pv-sheet", {
-        opacity: 0,
-        y: 8,
-        duration: 0.18,
-        ease: "power2.out",
-        clearProps: "transform,opacity",
-      });
-    }, root);
-    return () => ctx.revert();
-  }, [page]);
-  useLayoutEffect(() => {
-    if (
-      page !== "/" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const image = root.current?.querySelector(".pv-art > img");
-    if (!image) return;
-
-    const tween = gsap.from(image, {
-      opacity: 0,
-      x: 18,
-      duration: 0.24,
-      ease: "power3.out",
-      clearProps: "transform,opacity",
-    });
-    return () => {
-      tween.revert();
-    };
-  }, [page, id, plant?.name]);
+  usePageMotion(root, page);
   function go(path: Page) {
     if (location.pathname !== path)
       history.pushState(null, "", path + location.hash);
@@ -96,8 +65,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
     <div className={page === "/system" ? "pv pv-room" : "pv"} ref={root}>
       <header className="pv-header">
         <button className="pv-brand" onClick={() => navigate("/")}>
-          <img src="/mark.svg" alt="" />
-          polivalka
+          <Brand />
         </button>
         <nav aria-label="Разделы">
           {paths.map((path) => {

@@ -128,10 +128,6 @@ body:has(.pv) {
   gap: 0.34em;
   justify-self: start;
 }
-.pv-brand img {
-  width: 1.35em;
-  margin-top: 0.1em;
-}
 .pv-tools {
   justify-self: end;
   gap: 6px;
@@ -756,4 +752,52 @@ body:has(.pv) {
       opacity: 0;
     }
   }
+}
+.pv-sign {
+  display: inline-flex;
+  gap: 0.34em;
+  align-items: center;
+  line-height: 1.25;
+  letter-spacing: inherit;
+}
+.pv-sign svg {
+  width: 1.35em;
+  margin-top: 0.1em;
+  overflow: visible;
+}
+.pv-sign > span {
+  display: block;
+  padding-right: 0.07em;
+  overflow: clip;
+}
+.pv-sign b {
+  display: inline-block;
+  font-weight: inherit;
+}
+.pv-plant-name,
+.pv-section-head h1 {
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: 0.13em;
+  font-kerning: none;
+}
+.pv-wipe {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.pv-wipe::before {
+  content: "";
+  position: absolute;
+  inset: 0 33%;
+  transform: skewX(-27deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #fff9 85%,
+    #fff3 86%,
+    transparent
+  );
+  border-right: 2px solid #ff591e77;
 }
