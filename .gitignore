@@ -10,3 +10,11 @@ build/
 *.bin
 *.elf
 __pycache__/
+
+# Host environments, key material and firmware credential backups
+*.env
+*.env.*
+!*.env.example
+*.pem
+*.key
+secrets.h.*
