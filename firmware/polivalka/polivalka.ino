@@ -403,7 +403,6 @@ void startStation() {
   WiFi.setAutoReconnect(true);
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
-  if (!WiFi.setTxPower(WIFI_POWER_13dBm)) Serial.println("WiFi TX power unchanged");
 }
 void setup() {
   Serial.begin(115200);
