@@ -19,7 +19,7 @@ go test -race ./...
 go vet ./...
 npm ci
 npm run build
-go build -o build/polivalka ./cmd/polivalka
+go build -o build/release/polivalka ./cmd/polivalka
 ```
 
 Для полной интеграционной проверки задай `TEST_DATABASE_URL` с адресом **одноразовой пустой базы** PostgreSQL с суффиксом `_test`. Например, для локальной БД с настроенной аутентификацией подойдёт `postgres://postgres@localhost/polivalka_test?sslmode=disable`. Тест создаёт роль polivalka_web при её отсутствии, применяет SQL и очищает таблицы. Доступ к рабочей плате и продуктивные ключи ему не нужны.
@@ -43,7 +43,7 @@ go test -race -count=1 ./internal/httpapi -run TestPanelAndDevice
 | JWT_SECRET | Ключ HS256 для сессий панели |
 | WEB_ORIGIN_KEY | Ключ входящего запроса от Worker |
 
-Четыре ключа должны различаться и содержать минимум 32 байта каждый. Пароли PostgreSQL задаются отдельно. Доступ к таблицам контроллера нужен роли API с правами SELECT, INSERT, UPDATE, DELETE на controller, commands, events и outages. При создании базы администратор применяет [schema.sql](schema.sql), создаёт роль polivalka_web с LOGIN и применяет [web.sql](web.sql). В panel.owner.key_hash хранится SHA-256 строки личного ключа владельца в UTF-8 без перевода строки. Смена JWT_SECRET завершит текущие сессии.
+Четыре ключа должны различаться и содержать минимум 32 байта каждый. Пароли PostgreSQL задаются отдельно. Доступ к таблицам контроллера нужен роли API с правами из [prepare.py](../deploy/prepare.py). При создании базы администратор применяет [schema.sql](schema.sql), создаёт роль polivalka_web с LOGIN и применяет [web.sql](web.sql). В panel.owner.key_hash хранится SHA-256 строки личного ключа владельца в UTF-8 без перевода строки. Смена JWT_SECRET завершит текущие сессии.
 
 На порту 8081 Worker передаёт запросы в `/polivalka/web/` с заголовком X-Polivalka-Origin. Для входа панель отправляет личный ключ в Authorization Bearer и получает защищённую cookie на 90 дней. Каждый запрос проверяет наличие сессии в panel.sessions. Выход удаляет запись.
 

@@ -19,7 +19,6 @@ try {
     page.getByRole("button", { name, exact: true }).click({ timeout: 5000 });
   await page.waitForSelector("h1");
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(900);
   let i = 0;
   async function capture(n) {
     for (let j = 0; j < n; j++) {
@@ -30,7 +29,9 @@ try {
       await page.waitForTimeout(Math.max(0, 83 - (Date.now() - t)));
     }
   }
-  await capture(16);
+  await capture(20);
+  await page.locator(".pv-sign").hover();
+  await capture(10);
   await click("B · Монстера");
   await capture(16);
   await click("Расписание");
