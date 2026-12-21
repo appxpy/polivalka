@@ -8,6 +8,22 @@ try {
     page.setDefaultTimeout(5500);
     await page.addInitScript(() => {
       window.loginSeen = false;
+      window.chartBounds = { overflow: 0, peak: 0 };
+      function sample() {
+        for (const bar of document.querySelectorAll(".pv-bars i")) {
+          const plot = bar.parentElement.getBoundingClientRect();
+          const rect = bar.getBoundingClientRect();
+          const bounds = window.chartBounds;
+          bounds.overflow = Math.max(
+            bounds.overflow,
+            plot.top - rect.top,
+            rect.bottom - plot.bottom,
+          );
+          bounds.peak = Math.max(bounds.peak, rect.height);
+        }
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
       new MutationObserver(() => {
         if (document.querySelector(".login")) window.loginSeen = true;
       }).observe(document, { childList: true, subtree: true });
@@ -35,6 +51,7 @@ try {
           ...initial(),
           online: true,
           lastSeen: Date.now(),
+          history: [{ at: Date.now(), channel: 0, ml: 150, text: "Полив" }],
           channels: [
             { id: 0, name: "A", available: true, openUs: 1500, closedUs: 1920 },
           ],
@@ -55,6 +72,13 @@ try {
       await page.getByRole("button", { name: "Войти" }).click();
     }
     await page.locator(".pv-status").waitFor();
+    await page.waitForTimeout(500);
+    const bounds = await page.evaluate(() => window.chartBounds);
+    assert.ok(bounds.peak > 0, "expected a non-empty watering history");
+    assert.ok(
+      bounds.overflow < 1,
+      "chart escaped its plot by " + bounds.overflow + "px",
+    );
     assert.equal(
       await page.evaluate(() => window.loginSeen),
       mode === "expired",

@@ -1372,9 +1372,29 @@ body:has(.pv) {
   display: block;
   width: 56%;
   max-width: 42px;
+  max-height: 100%;
+}
+.pv-bars i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: 5px 5px 0 0;
   background: #383a34;
   transition: background 0.18s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pv-bars i::before {
+    transform-origin: bottom;
+    animation: pv-grow 240ms ease-out;
+  }
+}
+@keyframes pv-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
 .pv-bars b {
   white-space: nowrap;
@@ -1384,8 +1404,8 @@ body:has(.pv) {
   left: 50%;
   transform: translateX(-50%);
 }
-.pv-bars button:last-child i,
-.pv-bars button:is(:focus, :hover) i {
+.pv-bars button:last-child i::before,
+.pv-bars button:is(:focus, :hover) i::before {
   background: var(--orange);
 }
 .pv-bars button:is(:focus, :hover) b {

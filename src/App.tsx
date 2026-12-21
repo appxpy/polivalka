@@ -146,13 +146,6 @@ export default function App({ state: s, send, demo, logout }: Props) {
           ease: "power3.out",
           clearProps: "transform,opacity",
         });
-        gsap.from(".pv-bars i", {
-          height: 0,
-          duration: 0.22,
-          stagger: 0.012,
-          ease: "power3.out",
-          clearProps: "transform",
-        });
       }
     }, root);
     return () => ctx.revert();
