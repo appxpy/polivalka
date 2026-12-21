@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useLayoutEffect, useState } from "react";
 const key = "polivalka.theme";
 export type Theme = "light" | "dark" | "system";
@@ -26,8 +27,33 @@ export function useTheme(room: boolean) {
     system.addEventListener("change", apply);
     return () => system.removeEventListener("change", apply);
   }, [theme, room]);
-  function select(next: Theme) {
-    setTheme(next);
+  function select(next: Theme, trigger: HTMLElement) {
+    if (next === theme) return;
+    const html = document.documentElement;
+    const target =
+      next === "system"
+        ? matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+        : next;
+    if (
+      !room &&
+      target !== html.dataset.theme &&
+      document.startViewTransition &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const rect = trigger.getBoundingClientRect();
+      const x = rect.left + rect.width / 2,
+        y = rect.top + rect.height / 2;
+      html.style.setProperty("--theme-x", x + "px");
+      html.style.setProperty("--theme-y", y + "px");
+      html.style.setProperty(
+        "--theme-radius",
+        Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) +
+          "px",
+      );
+      document.startViewTransition(() => flushSync(() => setTheme(next)));
+    } else setTheme(next);
     try {
       localStorage.setItem(key, next);
     } catch {

@@ -1,3 +1,4 @@
+import { Dropdown } from "./Dropdown";
 import { useContext, useRef, useEffect, useState, lazy, Suspense } from "react";
 import { Activity, Cpu, Droplets, Timer } from "lucide-react";
 import type { State } from "../../shared/api";
@@ -229,21 +230,21 @@ export function Logs({ s }: { s: State }) {
     <section className="pv-history">
       <div className="pv-between">
         <h2>Логи</h2>
-        <select
-          aria-label="Канал журнала"
+        <Dropdown
+          label="Канал журнала"
           value={filter}
-          onChange={(e) => {
-            select(+e.target.value);
+          onChange={(v) => {
+            select(v);
             more(10);
           }}
-        >
-          <option value={-1}>Все каналы</option>
-          {Array.from(letters, (l, i) => (
-            <option key={i} value={i}>
-              Канал {l}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: -1, label: "Все каналы" },
+            ...Array.from(letters, (l, i) => ({
+              value: i,
+              label: "Канал " + l,
+            })),
+          ]}
+        />
       </div>
       {!rows.length && <p>Событий пока нет</p>}
       {rows.slice(0, limit).map((e, i) => (

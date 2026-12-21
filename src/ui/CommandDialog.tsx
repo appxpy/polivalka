@@ -1,3 +1,4 @@
+import { Dropdown } from "./Dropdown";
 import { useState, useLayoutEffect, useRef } from "react";
 import { Check, X, ArrowUpRight } from "lucide-react";
 import type { Rule } from "../../shared/api";
@@ -183,16 +184,18 @@ export function CommandDialog({
                 </div>
               )}
             {panel === "plantAdd" && (
-              <label>
+              <div className="pv-slot">
                 Свободный канал
-                <select value={slot} onChange={(e) => setSlot(+e.target.value)}>
-                  {slots.map((i) => (
-                    <option key={i} value={i}>
-                      {letter(i)} · CH{i}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <Dropdown
+                  label="Свободный канал"
+                  value={slot}
+                  onChange={setSlot}
+                  options={slots.map((i) => ({
+                    value: i,
+                    label: letter(i) + " · CH" + i,
+                  }))}
+                />
+              </div>
             )}
             {(panel === "plantAdd" || panel === "rename") && (
               <label>

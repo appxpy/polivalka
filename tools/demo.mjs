@@ -35,7 +35,7 @@ try {
   await capture(10);
   await click("B · Монстера");
   await capture(16);
-  await page.getByLabel("Тема оформления").selectOption("dark");
+  await click("Тёмная");
   await page.mouse.move(270, 480);
   await capture(14);
   await click("Расписание");

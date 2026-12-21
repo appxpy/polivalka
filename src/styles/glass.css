@@ -77,35 +77,6 @@
 [data-theme="dark"] .pv.pv .pv-header nav [aria-current] {
   background: #ffffff21;
 }
-.pv-theme {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-}
-.login .pv-theme {
-  margin-left: auto;
-}
-.pv-theme select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  opacity: 0;
-  cursor: pointer;
-  font-size: 16px;
-}
-.pv-theme:focus-within {
-  outline: 3px solid #387cb8;
-}
-@media (hover: hover) {
-  .pv-theme:hover {
-    background: var(--glass-edge);
-  }
-}
 @media (min-width: 761px) and (max-width: 1024px) {
   .pv.pv .pv-header nav button {
     padding: 0 10px;
@@ -275,7 +246,7 @@
   :is(.pv-icon, .pv-tools button, .pv-chip[aria-pressed="false"]):hover {
   background: var(--raised);
 }
-[data-theme="dark"] .pv:not(.pv-room) :is(input, select) {
+[data-theme="dark"] .pv:not(.pv-room) input {
   border-color: #55595a;
   caret-color: var(--orange);
 }
@@ -330,7 +301,7 @@
 [data-theme="dark"] .login input {
   border-color: #515455;
 }
-[data-theme="dark"] .login button:first-of-type {
+[data-theme="dark"] .login form > button:first-of-type {
   color: #141313;
 }
 [data-theme="dark"] .login p {

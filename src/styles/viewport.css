@@ -43,14 +43,12 @@ body:has(.pv dialog[open]) {
   max-width: calc(100vw - var(--pv-left) - var(--pv-right) - 20px);
   inset: var(--pv-top) var(--pv-right) var(--pv-bottom) var(--pv-left);
 }
-.pv :is(button, select) {
+.pv button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 @media (pointer: coarse) {
-  .pv input,
-  .pv select,
-  .pv:not(.pv-room) .pv-history select {
+  .pv input {
     font-size: 16px;
   }
   .pv .pv-tools button,

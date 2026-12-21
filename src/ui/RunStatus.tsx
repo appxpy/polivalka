@@ -1,3 +1,4 @@
+import { Dropdown } from "./Dropdown";
 import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
 import { letter, displayTime, phases } from "../format";
@@ -156,17 +157,15 @@ export function RunStatus({
                     >
                       <Minus />
                     </button>
-                    <select
-                      aria-label="Шаг регулировки"
+                    <Dropdown
+                      label="Шаг регулировки"
                       value={step}
-                      onChange={(e) => setStep(+e.target.value)}
-                    >
-                      {[5, 10, 20, 50, 100].map((n) => (
-                        <option key={n} value={n}>
-                          {n} мкс
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setStep}
+                      options={[5, 10, 20, 50, 100].map((n) => ({
+                        value: n,
+                        label: n + " мкс",
+                      }))}
+                    />
                     <button
                       className="pv-icon"
                       aria-label="Увеличить импульс"

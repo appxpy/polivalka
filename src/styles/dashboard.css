@@ -218,10 +218,6 @@ body:has(.pv:not(.pv-room)) {
 .pv:not(.pv-room) .pv-log {
   padding: 15px 0;
 }
-.pv:not(.pv-room) .pv-history select {
-  width: auto;
-  max-width: 100%;
-}
 .pv-empty .pv-dark {
   margin-top: 20px;
 }

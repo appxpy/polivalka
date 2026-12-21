@@ -25,8 +25,7 @@ body:has(.pv) {
   padding-bottom: 60px;
 }
 .pv button,
-.pv input,
-.pv select {
+.pv input {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
@@ -505,9 +504,6 @@ body:has(.pv) {
 .pv-tune {
   padding-top: 16px;
 }
-.pv .pv-tune select {
-  width: auto;
-}
 .pv-dialog {
   background: var(--paper);
   color: var(--ink);
@@ -552,8 +548,7 @@ body:has(.pv) {
 .pv-choice svg {
   margin-left: auto;
 }
-.pv input,
-.pv select {
+.pv input {
   width: 100%;
   min-width: 0;
   min-height: 48px;

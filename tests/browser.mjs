@@ -30,11 +30,11 @@ try {
     );
     const button = (name) => page.getByRole("button", { name, exact: true });
     await page.locator(".pv-brand").waitFor();
-    const picker = page.getByLabel("Тема оформления");
+    const picker = page.getByRole("group", { name: "Тема оформления" });
     const theme = () => page.locator("html").getAttribute("data-theme");
-    await picker.selectOption("dark");
+    await button("Тёмная").click();
     await page.reload();
-    assert.equal(await picker.inputValue(), "dark");
+    assert.equal(await picker.getAttribute("data-mode"), "dark");
     assert.equal(await theme(), "dark");
     if (width === 320)
       assert.equal(await page.locator(".pv-lens[data-render]").count(), 0);
@@ -58,11 +58,11 @@ try {
     }
     await page.emulateMedia({ colorScheme: "light" });
     assert.equal(await theme(), "dark");
-    await picker.selectOption("system");
+    await button("Как в системе").click();
     assert.equal(await theme(), "light");
     await page.emulateMedia({ colorScheme: "dark" });
     await page.locator('html[data-theme="dark"]').waitFor();
-    await picker.selectOption("light");
+    await button("Светлая").click();
     assert.equal(await theme(), "light");
     assert.equal(await page.locator(".pv-plant-name span").count(), 0);
     if (width === 1320) {
@@ -89,6 +89,11 @@ try {
     await button("A · Фикус").click();
     for (const name of ["Мята", "Роза"]) {
       await button("Добавить растение").click();
+      const slot = page.getByRole("combobox", { name: "Свободный канал" });
+      await slot.click();
+      await page.getByRole("listbox").waitFor();
+      await slot.press("Escape");
+      await page.getByRole("listbox").waitFor({ state: "hidden" });
       await page.getByPlaceholder("Например, Фикус").fill(name);
       await button("Добавить").click();
       await page.locator("h1").filter({ hasText: name }).waitFor();
@@ -132,7 +137,8 @@ try {
     await button("Настроить положения").click();
     await button("Начать настройку").click();
     await button("Закрыть · 1920").click();
-    await page.getByLabel("Шаг регулировки").selectOption("20");
+    await page.getByRole("combobox", { name: "Шаг регулировки" }).click();
+    await page.getByRole("option", { name: "20 мкс" }).click();
     await button("Уменьшить импульс").click();
     assert.equal(
       await button("Закрыть · 1900").getAttribute("aria-pressed"),
@@ -149,7 +155,11 @@ try {
             h.clientHeight < parseFloat(getComputedStyle(h).lineHeight) * 1.5,
         ),
     );
-    await page.getByLabel("Канал журнала").selectOption("0");
+    const logs = page.getByRole("combobox", { name: "Канал журнала" });
+    await logs.click();
+    await logs.press("ArrowDown");
+    await logs.press("Enter");
+    assert.equal(await logs.textContent(), "Канал A");
     await visit("Система");
     await button("Показания").click();
     assert.equal(await page.locator(".pv-drive:visible").count(), 5);

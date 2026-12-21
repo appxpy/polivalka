@@ -1,0 +1,243 @@
+.pv-theme {
+  --choice: #fff;
+  --active: #201e1a;
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 132px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 26px;
+  background: var(--glass-bg);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+}
+.login .pv-theme {
+  margin-left: auto;
+}
+[data-theme="dark"] .pv-theme,
+.pv-room .pv-theme {
+  --choice: #ffffff26;
+  --active: #fff;
+}
+.pv-theme::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc(100% / 3 - 8px);
+  border-radius: 50px;
+  background: var(--choice);
+  box-shadow:
+    inset 0 1px 1px var(--glass-line),
+    0 2px 6px #100d081c;
+  z-index: -1;
+  transition: transform 0.39s cubic-bezier(0.2, 0.85, 0.26, 1.16);
+}
+.pv-theme[data-mode="system"]::before {
+  transform: translateX(calc(100% + 8px));
+}
+.pv-theme[data-mode="dark"]::before {
+  transform: translateX(calc(200% + 16px));
+}
+:is(.pv, .login) .pv-theme button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+  border-radius: 50%;
+  opacity: 0.64;
+  transition: opacity 0.18s;
+}
+:is(.pv, .login) .pv-theme button:is(:hover, [aria-pressed="true"]) {
+  opacity: 1;
+  color: var(--active);
+  background: transparent;
+}
+.pv-theme [aria-pressed="true"] svg {
+  animation: pv-turn 0.44s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+@keyframes pv-turn {
+  from {
+    transform: rotate(-42deg) scale(0.7);
+  }
+}
+@media (max-width: 430px), (min-width: 761px) and (max-width: 1130px) {
+  .pv .pv-tools .pv-mono {
+    display: none;
+  }
+}
+@media (max-width: 375px), (min-width: 761px) and (max-width: 870px) {
+  .pv-theme {
+    width: 108px;
+  }
+  .pv .pv-brand,
+  .login .pv-sign {
+    font-size: 19px;
+  }
+}
+@media (max-width: 340px) {
+  .pv .pv-brand {
+    font-size: 17px;
+  }
+  .pv .pv-tools > button {
+    min-width: 38px;
+    width: 38px;
+  }
+}
+.pv .pv-dropdown {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 14px;
+  background: var(--glass-bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 15px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pv-slot {
+  display: grid;
+  gap: 8px;
+  font-weight: 700;
+}
+.pv-dropdown svg {
+  transition: transform 0.24s;
+  opacity: 0.7;
+}
+.pv-dropdown[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+  color: var(--orange);
+  opacity: 1;
+}
+.pv .pv-dropdown[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px var(--orange);
+}
+.pv .pv-options {
+  --offset: -7px;
+  margin: 0;
+  position: fixed;
+  padding: 6px;
+  border-radius: 20px;
+  border: 1px solid var(--glass-line);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--paper) 96%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+  box-shadow:
+    0 14px 38px #12100a30,
+    0 3px 8px #12100a0c,
+    inset 0 0 0 1px var(--glass-edge);
+  overflow: auto;
+  overscroll-behavior: contain;
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(var(--offset)) scale(0.93);
+  transition:
+    opacity 0.14s,
+    transform 0.21s cubic-bezier(0.18, 0.82, 0.25, 1),
+    display 0.21s allow-discrete,
+    overlay 0.21s allow-discrete;
+}
+.pv .pv-options[data-side="up"] {
+  transform-origin: bottom right;
+  --offset: 7px;
+}
+.pv .pv-options:popover-open {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  .pv .pv-options:popover-open {
+    opacity: 0;
+    transform: translateY(var(--offset)) scale(0.93);
+  }
+}
+.pv-options [role="option"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 13px;
+  user-select: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.pv-options [data-active="true"] {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.pv-options [aria-selected="true"] svg {
+  color: var(--orange);
+  stroke-width: 2.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(root) {
+    animation: pv-reveal 0.52s cubic-bezier(0.3, 0.02, 0.17, 1) both;
+  }
+  @keyframes pv-reveal {
+    from {
+      clip-path: circle(0 at var(--theme-x) var(--theme-y));
+    }
+    to {
+      clip-path: circle(var(--theme-radius) at var(--theme-x) var(--theme-y));
+    }
+  }
+  @supports not (overlay: auto) {
+    .pv .pv-options:popover-open {
+      animation: pv-drop 0.21s cubic-bezier(0.18, 0.82, 0.25, 1);
+    }
+    @keyframes pv-drop {
+      from {
+        opacity: 0;
+        transform: translateY(var(--offset)) scale(0.93);
+      }
+    }
+  }
+  @supports not selector(::view-transition-new(root)) {
+    body,
+    .pv,
+    .login,
+    .pv .pv-portrait {
+      transition:
+        background-color 0.32s,
+        color 0.32s;
+    }
+  }
+  .pv-dialog[open] {
+    animation: pv-open 0.26s cubic-bezier(0.17, 0.84, 0.24, 1);
+  }
+  @keyframes pv-open {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.97);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pv-theme::before,
+  .pv-theme [aria-pressed="true"] svg,
+  .pv .pv-options,
+  .pv-dropdown svg {
+    transition: none;
+    animation: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .pv .pv-options {
+    background: var(--paper);
+  }
+}

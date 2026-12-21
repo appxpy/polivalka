@@ -38,7 +38,7 @@
   line-height: 1.04;
 }
 .login input,
-.login button {
+.login form > button {
   box-sizing: border-box;
   width: 100%;
   height: 52px;
@@ -48,13 +48,13 @@
   border: 1px solid #c4bfb6;
   font: inherit;
 }
-.login button {
+.login form > button {
   background: #ff591e;
   border: none;
   cursor: pointer;
   font-weight: 750;
 }
-.login button:last-child {
+.login form > button:last-child {
   background: transparent;
 }
 .login p {
