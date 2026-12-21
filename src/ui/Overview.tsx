@@ -1,3 +1,4 @@
+import { Glass } from "./Glass";
 import { usePlantMotion } from "../motion";
 import { useRef, useContext, useState, useEffect } from "react";
 import { LinkContext } from "../link";
@@ -292,7 +293,8 @@ export function Overview({
           </div>
           <div className="pv-wipe" aria-hidden="true" />
           {image && <PortraitViewer src={src} name={plant.name} />}
-          <div className="pv-legend">
+          <div className="pv-legend pv-glass">
+            <Glass scene={plant.name} />
             <span className="pv-mono">
               Канал {letter(plant.id)} / CH{pad(plant.id)}
             </span>

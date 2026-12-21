@@ -15,11 +15,55 @@ try {
     page.on("request", (r) => {
       if (r.url().includes("/api/")) errors.push("Demo attempted API request");
     });
+    if (width === 320) {
+      await page.addInitScript(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+          return type === "webgl2"
+            ? null
+            : getContext.call(this, type, ...options);
+        };
+      });
+    }
     await page.goto(
       new URL("/#demo", process.env.BASE_URL || "http://127.0.0.1:4173").href,
     );
     const button = (name) => page.getByRole("button", { name, exact: true });
     await page.locator(".pv-brand").waitFor();
+    const picker = page.getByLabel("Тема оформления");
+    const theme = () => page.locator("html").getAttribute("data-theme");
+    await picker.selectOption("dark");
+    await page.reload();
+    assert.equal(await picker.inputValue(), "dark");
+    assert.equal(await theme(), "dark");
+    if (width === 320)
+      assert.equal(await page.locator(".pv-lens[data-render]").count(), 0);
+    if (width === 1320) {
+      const hasGPU = await page.evaluate(
+        () => !!document.createElement("canvas").getContext("webgl2"),
+      );
+      if (hasGPU) {
+        const lens = page.locator(".pv-legend .pv-lens[data-render=glsl]");
+        await lens.waitFor();
+        assert.ok(
+          await lens.evaluate(
+            (canvas) =>
+              canvas
+                .getContext("2d")
+                .getImageData(canvas.width / 2, canvas.height / 2, 1, 1)
+                .data[3] > 0,
+          ),
+        );
+      }
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    assert.equal(await theme(), "dark");
+    await picker.selectOption("system");
+    assert.equal(await theme(), "light");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator('html[data-theme="dark"]').waitFor();
+    await picker.selectOption("light");
+    assert.equal(await theme(), "light");
     assert.equal(await page.locator(".pv-plant-name span").count(), 0);
     if (width === 1320) {
       // Change OS preference with the UI mounted, then interrupt the timeline.

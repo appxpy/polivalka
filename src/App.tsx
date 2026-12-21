@@ -1,3 +1,5 @@
+import { ThemePicker } from "./ui/ThemePicker";
+import { Glass } from "./ui/Glass";
 import { useState, useRef, useLayoutEffect } from "react";
 import { Sprout, CalendarDays, Settings2, Box, Power } from "lucide-react";
 import { Brand } from "./ui/Brand";
@@ -49,11 +51,8 @@ export default function App({ state: s, send, demo, logout }: Props) {
   }, []);
   useLayoutEffect(() => {
     document.title = routes[page].title + " · Polivalka";
-    const theme = document.querySelector('meta[name="theme-color"]');
-    theme?.setAttribute("content", page === "/system" ? "#30271e" : "#f9f8f4");
     return () => {
       document.title = "Polivalka · Управление поливом";
-      theme?.setAttribute("content", "#f9f8f4");
     };
   }, [page]);
   function navigate(path: Page) {
@@ -67,7 +66,8 @@ export default function App({ state: s, send, demo, logout }: Props) {
         <button className="pv-brand" onClick={() => navigate("/")}>
           <Brand />
         </button>
-        <nav aria-label="Разделы">
+        <nav className="pv-glass" aria-label="Разделы">
+          <Glass scene={page + plant?.name} mobileDock />
           {paths.map((path) => {
             const { title, icon: Icon } = routes[path];
             return (
@@ -88,6 +88,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
         </nav>
         <div className="pv-tools">
           {demo && <span className="pv-mono">Демо</span>}
+          <ThemePicker room={page === "/system"} />
           <button
             title={demo ? "Выйти из демо" : "Выйти"}
             aria-label="Выйти"

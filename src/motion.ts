@@ -91,7 +91,7 @@ export function usePlantMotion(
             0,
           )
           .from(
-            ".pv-legend > *",
+            ".pv-legend > :not(canvas)",
             { y: 10, opacity: 0.3, stagger: 0.055, duration: 0.42 },
             0.1,
           )

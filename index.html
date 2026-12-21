@@ -15,7 +15,38 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>Polivalka · Управление поливом</title>
     <link rel="icon" href="/mark.svg" />
+    <script>
+      // Resolve before CSS or React loads, including installed iOS launches.
+      (() => {
+        let theme = "system";
+        try {
+          theme = localStorage.getItem("polivalka.theme") || theme;
+        } catch {}
+        const dark =
+          theme === "dark" ||
+          (theme === "system" &&
+            matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.preference = theme;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        if (dark)
+          document.querySelector('meta[name="theme-color"]').content =
+            "#131517";
+      })();
+    </script>
     <style>
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      :root[data-theme="dark"] body {
+        background: #131517;
+      }
+      :root[data-theme="dark"] .boot {
+        color: #c2c5c3;
+      }
+      :root[data-theme="dark"] .boot strong {
+        color: #f9f8f4;
+      }
+
       body {
         background: #f9f8f4;
       }

@@ -1,3 +1,4 @@
+import { ThemePicker } from "./ThemePicker";
 import { Brand } from "./Brand";
 import { useState } from "react";
 import { session } from "../client";
@@ -26,6 +27,7 @@ export function Login({ onLogin }: { onLogin: () => void }) {
       >
         <div>
           <Brand />
+          <ThemePicker />
         </div>
         <h1>Управление поливом</h1>
         <label>
