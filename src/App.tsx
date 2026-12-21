@@ -1,9 +1,8 @@
 import { ThemePicker } from "./ui/ThemePicker";
 import { Glass } from "./ui/Glass";
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState, useLayoutEffect } from "react";
 import { Sprout, CalendarDays, Settings2, Box, Power } from "lucide-react";
 import { Brand } from "./ui/Brand";
-import { usePageMotion } from "./motion";
 import type { State } from "../shared/api";
 import { useController, type Send } from "./useController";
 import { phases } from "./format";
@@ -34,8 +33,6 @@ export default function App({ state: s, send, demo, logout }: Props) {
   const [page, setPage] = useState(currentPage);
   const controller = useController(s, send, () => go("/"));
   const { plant, choose, blocked, show, dialog } = controller;
-  const root = useRef<HTMLDivElement>(null);
-  usePageMotion(root, page);
   function go(path: Page) {
     if (location.pathname !== path)
       history.pushState(null, "", path + location.hash);
@@ -61,7 +58,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
     window.scrollTo(0, 0);
   }
   return (
-    <div className={page === "/system" ? "pv pv-room" : "pv"} ref={root}>
+    <div className={page === "/system" ? "pv pv-room" : "pv"}>
       <header className="pv-header">
         <button className="pv-brand" onClick={() => navigate("/")}>
           <Brand />

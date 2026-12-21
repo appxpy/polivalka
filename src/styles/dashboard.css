@@ -80,7 +80,7 @@
   transition: background 0.18s;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pv-bars i::before {
+  [data-entrance="ready"] .pv-bars i::before {
     transform-origin: bottom;
     animation: pv-grow 240ms ease-out;
   }

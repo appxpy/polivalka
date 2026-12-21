@@ -29,6 +29,7 @@
   background: color-mix(in srgb, var(--paper) 85%, transparent);
 }
 .pv-glass {
+  overflow: clip;
   isolation: isolate;
   border-radius: 999px;
 }
@@ -335,4 +336,25 @@
 }
 .pv-room .pv-sign {
   color: #fff;
+}
+
+.pv-lens {
+  transition: opacity 0.16s ease-out;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pv-glass::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto 0 0;
+    width: 76px;
+    background: radial-gradient(ellipse at top, #ffffff4a, transparent 68%);
+    opacity: 0;
+    transform: translate3d(calc(var(--shine-x, 38px) - 38px), 0, 0);
+    transition: opacity 0.18s;
+  }
+  .pv-glass:hover::before {
+    opacity: 1;
+  }
 }

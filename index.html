@@ -61,7 +61,13 @@
           500 14px system-ui,
           sans-serif;
       }
-      #root:not(:empty) + .boot {
+      [data-entrance] {
+        display: contents;
+      }
+      [data-entrance="loading"] > * {
+        visibility: hidden;
+      }
+      #root:not(:empty):not(:has([data-entrance="loading"])) + .boot {
         display: none;
       }
       .boot img {

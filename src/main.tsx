@@ -1,3 +1,4 @@
+import { Entrance } from "./entrance";
 import { LinkContext, useLink } from "./link";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/manrope";
@@ -23,12 +24,17 @@ function Root() {
   if (s)
     return (
       <LinkContext.Provider value={link}>
-        <App
-          state={link === "live" || !s.online ? s : { ...s, online: false }}
-          demo={demo}
-          send={send}
-          logout={logout}
-        />
+        <Entrance
+          key="panel"
+          urgent={s.device.pump || s.device.phase !== "idle"}
+        >
+          <App
+            state={link === "live" || !s.online ? s : { ...s, online: false }}
+            demo={demo}
+            send={send}
+            logout={logout}
+          />
+        </Entrance>
       </LinkContext.Provider>
     );
   // Keep the initial HTML loader until the session is known. Network
@@ -45,6 +51,10 @@ function Root() {
       </main>
     );
   }
-  return <Login onLogin={loggedIn} />;
+  return (
+    <Entrance key="login">
+      <Login onLogin={loggedIn} />
+    </Entrance>
+  );
 }
 createRoot(document.getElementById("root")!).render(<Root />);

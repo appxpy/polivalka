@@ -1,9 +1,12 @@
+import { MotionReady } from "../entrance";
 import gsap from "gsap";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useContext, useRef } from "react";
 
 export function Brand() {
   const root = useRef<HTMLSpanElement>(null);
+  const ready = useContext(MotionReady);
   useLayoutEffect(() => {
+    if (!ready) return;
     const el = root.current!;
     const media = gsap.matchMedia();
     media.add(
@@ -77,7 +80,7 @@ export function Brand() {
       el,
     );
     return () => media.revert();
-  }, []);
+  }, [ready]);
   return (
     <span className="pv-sign" ref={root} role="img" aria-label="polivalka">
       <svg viewBox="0 0 24 10" aria-hidden="true" fill="#ff591e">

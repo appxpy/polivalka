@@ -4,6 +4,32 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_BIN || undefined,
 });
 try {
+  const cold = await browser.newPage({ colorScheme: "dark" });
+  const photo = Promise.withResolvers();
+  await cold.route("**/ficus-card.webp", async (route) => {
+    await photo.promise;
+    await route.continue();
+  });
+  await cold.goto(
+    new URL("/#demo", process.env.BASE_URL || "http://127.0.0.1:4173").href,
+    { waitUntil: "domcontentloaded" },
+  );
+  await cold.locator("[data-entrance=loading] .pv-plant-name").waitFor({
+    state: "attached",
+  });
+  assert(await cold.locator(".boot").isVisible());
+  assert.equal(await cold.locator(".pv-plant-name").evaluate(
+    (name) => name.getAnimations().length,
+  ), 0);
+  photo.resolve();
+  await cold.locator("[data-entrance=ready] .pv-plant-name").waitFor();
+  assert.equal(await cold.locator(".pv-legend").evaluate(
+    (legend) => legend.getAnimations({ subtree: true }).filter(
+      (animation) => animation instanceof CSSAnimation,
+    ).length,
+  ), 0);
+  await cold.close();
+
   for (const width of [320, 390, 1320]) {
     const page = await browser.newPage({
       viewport: { width, height: 900 },
@@ -68,13 +94,16 @@ try {
     if (width === 1320) {
       // Change OS preference with the UI mounted, then interrupt the timeline.
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      await page.locator(".pv-plant-name span").first().waitFor();
+      await page.waitForFunction(
+        () => document.querySelector(".pv-plant-name")?.getAnimations().length,
+      );
       await button("B · Монстера").click();
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page
-        .locator(".pv-plant-name span")
-        .first()
-        .waitFor({ state: "detached" });
+      await page.waitForFunction(
+        () =>
+          document.querySelector(".pv-plant-name")?.getAnimations().length ===
+          0,
+      );
       assert.equal(
         await page.locator(".pv-plant-name").textContent(),
         "Монстера",

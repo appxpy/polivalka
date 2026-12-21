@@ -291,7 +291,6 @@ export function Overview({
               />
             ) : null}
           </div>
-          <div className="pv-wipe" aria-hidden="true" />
           {image && <PortraitViewer src={src} name={plant.name} />}
           <div className="pv-legend pv-glass">
             <Glass scene={plant.name} />

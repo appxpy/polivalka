@@ -775,25 +775,39 @@ body:has(.pv) {
   min-width: 0;
   overflow: clip;
   overflow-clip-margin: 0.13em;
-  font-kerning: none;
+  font-kerning: normal;
 }
-.pv-wipe {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-}
-.pv-wipe::before {
-  content: "";
-  position: absolute;
-  inset: 0 33%;
-  transform: skewX(-27deg);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #fff9 85%,
-    #fff3 86%,
-    transparent
-  );
-  border-right: 2px solid #ff591e77;
+
+/* Animate one composited line, never individual glyphs or the glass labels. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-entrance="ready"] .pv-hero[data-waiting] .pv-art img {
+    opacity: 0;
+  }
+  [data-entrance="ready"] .pv-hero[data-waiting] .pv-plant-name {
+    opacity: 0.32;
+  }
+  [data-entrance="ready"] .pv-hero:not([data-waiting]) .pv-plant-name {
+    animation: pv-line-in 0.54s cubic-bezier(0.25, 0.63, 0.3, 1) backwards;
+  }
+  [data-entrance="ready"] .pv-hero:not([data-waiting]) .pv-art img {
+    animation: pv-portrait-in 0.54s cubic-bezier(0.25, 0.63, 0.3, 1) backwards;
+  }
+  @keyframes pv-line-in {
+    from {
+      opacity: 0.32;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pv-portrait-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(1.025);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
 }
