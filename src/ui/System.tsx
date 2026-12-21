@@ -1,6 +1,6 @@
 import { Uptime } from "./Uptime";
 import { useContext } from "react";
-import { LinkContext, linkLabel } from "../link";
+import { LinkContext, linkLabel, type PanelState } from "../link";
 import { useRef, lazy, Suspense } from "react";
 const Rig = lazy(() => import("./Rig"));
 import { useEffect, useState } from "react";
@@ -16,7 +16,13 @@ function stamp(at: number) {
     second: "2-digit",
   });
 }
-export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
+export function LinkStatus({
+  s,
+  label,
+}: {
+  s: PanelState;
+  label?: string | null;
+}) {
   const link = useContext(LinkContext);
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -26,7 +32,10 @@ export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
   const age =
     s.lastSeen === null
       ? null
-      : Math.max(0, Math.floor((now - s.lastSeen) / 1000));
+      : Math.max(
+          0,
+          Math.floor((now + (s.clockOffset ?? 0) - s.lastSeen) / 1000),
+        );
   return (
     <div>
       <div className="pv-status">
@@ -34,7 +43,7 @@ export function LinkStatus({ s, label }: { s: State; label?: string | null }) {
           className={
             label || link === "offline"
               ? "muted"
-              : link === "delayed"
+              : link === "delayed" || link === "stale"
                 ? "muted delayed"
                 : ""
           }

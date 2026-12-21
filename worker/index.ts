@@ -19,7 +19,13 @@ interface Env {
 }
 type Row = { seen: number; snapshot: string; result: string | null };
 const json = (data: unknown, status = 200) =>
-  Response.json(data, { status, headers: { "cache-control": "no-store" } });
+  Response.json(data, {
+    status,
+    headers: {
+      "cache-control": "no-store",
+      "X-Server-Time": String(Date.now()),
+    },
+  });
 const fail = (error: string, status = 409) => json({ error }, status);
 const sync = z.strictObject({
   snapshot: snapshotSchema,

@@ -1,11 +1,11 @@
-import { LinkContext, useLink } from "./link";
+import { LinkContext, useLink, type PanelState } from "./link";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef } from "react";
 import "@fontsource-variable/manrope";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import App from "./App";
-import { type State, type Command, commandSchema } from "../shared/api";
+import { type Command, commandSchema } from "../shared/api";
 import { Demo } from "./demo";
 import "./login.css";
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -20,20 +20,26 @@ async function session(action: "login" | "logout", key?: string) {
   if (r.status !== 204)
     throw Error(r.status === 401 ? "Неверный ключ" : "Нет связи с сервером");
 }
-async function request(c?: Command) {
+async function request(c?: Command, signal?: AbortSignal) {
   const r = await fetch(c ? "/api/commands" : "/api/state", {
     method: c ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
     },
     body: c ? JSON.stringify(c) : undefined,
-    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+    signal: signal ?? AbortSignal.timeout(5000),
   });
   if (r.status === 401) throw new Expired();
   if (!r.headers.get("content-type")?.includes("application/json"))
     throw Error("API недоступен. Для локального просмотра открой демо.");
-  const data = (await r.json()) as State & { error?: string };
+  const data = (await r.json()) as PanelState & { error?: string };
   if (!r.ok) throw Error(data.error || "Ошибка связи");
+  if (!c) {
+    const serverTime = Number(r.headers.get("X-Server-Time"));
+    data.receivedAt = Date.now();
+    data.clockOffset = serverTime > 0 ? serverTime - data.receivedAt : 0;
+  }
   return data;
 }
 function Root() {
@@ -42,7 +48,7 @@ function Root() {
   );
   const [active, setActive] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [s, set] = useState<State | null>(demo?.state ?? null);
+  const [s, set] = useState<PanelState | null>(demo?.state ?? null);
   const [error, err] = useState("");
   const seq = useRef(0);
   const last = useRef(0);
@@ -61,10 +67,11 @@ function Root() {
       window.alert("Не удалось выйти. Проверь соединение и повтори выход.");
     }
   }
-  async function poll() {
+  async function poll(signal?: AbortSignal) {
     const num = ++seq.current;
     try {
-      const next: State = await request();
+      const next = await request(undefined, signal);
+      signal?.throwIfAborted();
       if (num > last.current) {
         last.current = num;
         set(next);
@@ -72,15 +79,15 @@ function Root() {
       }
       return next;
     } catch (e) {
+      if (signal?.aborted) throw e;
       if (num > last.current) {
-        last.current = num;
         if (e instanceof Expired) {
+          last.current = num;
           setActive(false);
           set(null);
           err("");
           throw e;
         }
-        set((old) => (old ? { ...old, online: false } : null));
         err((e as Error).message);
       }
       throw e;
@@ -99,18 +106,51 @@ function Root() {
     if (!active) return;
     // iOS suspends timers in the background. Refresh the snapshot on return
     // without replaying commands or starting a second polling loop.
-    let generation = 0;
+    let current: AbortController | undefined;
     let timer: number | undefined;
-    async function run() {
+    let retry = 350;
+    let started = 0;
+    function cancel() {
       clearTimeout(timer);
-      const current = ++generation;
+      current?.abort();
+    }
+    function run() {
+      cancel();
       if (document.hidden) return;
-      const snapshot = await poll().catch(() => null);
-      if (current !== generation || document.hidden) return;
-      timer = window.setTimeout(
-        run,
-        snapshot?.online && snapshot.device.phase !== "idle" ? 450 : 1700,
+      started = Date.now();
+      const controller = new AbortController();
+      current = controller;
+      function schedule(delay: number) {
+        clearTimeout(timer);
+        timer = window.setTimeout(run, delay);
+      }
+      function failed() {
+        schedule(retry);
+        retry = Math.min(2000, retry * 2);
+      }
+      // A stalled read must not hold the loop until fetch settles.
+      timer = window.setTimeout(() => {
+        controller.abort();
+        err("Нет ответа сайта");
+        failed();
+      }, 2800);
+      poll(controller.signal).then(
+        (snapshot) => {
+          if (controller.signal.aborted) return;
+          retry = 350;
+          schedule(
+            snapshot.online && snapshot.device.phase !== "idle" ? 450 : 1700,
+          );
+        },
+        (e) => {
+          if (controller.signal.aborted) return;
+          if (e instanceof Expired) cancel();
+          else failed();
+        },
       );
+    }
+    function focus() {
+      if (Date.now() - started > 2000) run();
     }
     function restore(event: PageTransitionEvent) {
       if (event.persisted) void run();
@@ -118,10 +158,11 @@ function Root() {
     document.addEventListener("visibilitychange", run);
     window.addEventListener("pageshow", restore);
     window.addEventListener("online", run);
-    void run();
+    window.addEventListener("focus", focus);
+    run();
     return () => {
-      ++generation;
-      clearTimeout(timer);
+      cancel();
+      window.removeEventListener("focus", focus);
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("online", run);
@@ -152,7 +193,12 @@ function Root() {
   if (s)
     return (
       <LinkContext.Provider value={link}>
-        <App state={s} demo={!!demo} send={send} logout={logout} />
+        <App
+          state={link === "live" || !s.online ? s : { ...s, online: false }}
+          demo={!!demo}
+          send={send}
+          logout={logout}
+        />
       </LinkContext.Provider>
     );
   return (
