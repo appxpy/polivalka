@@ -43,21 +43,35 @@ export function Dropdown({ label, value, options, onChange }: Props) {
   useLayoutEffect(() => {
     if (!open) return;
     const menu = list.current!;
-    const close = (e: Event) => {
-      if (e.target !== menu) menu.hidePopover();
+    const reposition = (e: Event) => {
+      if (e.target === menu) return;
+      const rect = trigger.current!.getBoundingClientRect();
+      if (rect.bottom <= 0 || rect.top >= innerHeight) menu.hidePopover();
+      else position();
     };
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    window.visualViewport?.addEventListener("resize", close);
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    window.visualViewport?.addEventListener("resize", reposition);
     return () => {
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-      window.visualViewport?.removeEventListener("resize", close);
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+      window.visualViewport?.removeEventListener("resize", reposition);
     };
   }, [open]);
+  function reveal(i: number) {
+    const menu = list.current!;
+    const row = menu.children[i] as HTMLElement | undefined;
+    if (!row) return;
+    if (row.offsetTop < menu.scrollTop) menu.scrollTop = row.offsetTop;
+    else if (
+      row.offsetTop + row.offsetHeight >
+      menu.scrollTop + menu.clientHeight
+    )
+      menu.scrollTop = row.offsetTop + row.offsetHeight - menu.clientHeight;
+  }
   function highlight(i: number) {
     setCursor(i);
-    list.current?.children[i]?.scrollIntoView({ block: "nearest" });
+    reveal(i);
   }
   function choose(i: number) {
     list.current?.hidePopover();
@@ -127,10 +141,7 @@ export function Dropdown({ label, value, options, onChange }: Props) {
           }
         }}
         onToggle={(e) => {
-          if (e.newState === "open")
-            list.current?.children[Math.max(0, selected)]?.scrollIntoView({
-              block: "nearest",
-            });
+          if (e.newState === "open") reveal(Math.max(0, selected));
         }}
       >
         {options.map((option, i) => (
@@ -141,7 +152,8 @@ export function Dropdown({ label, value, options, onChange }: Props) {
             aria-selected={i === selected}
             data-active={cursor === i}
             onPointerMove={(e) => {
-              if (e.pointerType === "mouse") setCursor(i);
+              if (e.pointerType === "mouse" && (e.movementX || e.movementY))
+                setCursor(i);
             }}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => choose(i)}
