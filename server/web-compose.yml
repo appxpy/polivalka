@@ -1,0 +1,15 @@
+services:
+  web:
+    image: node:24-bookworm-slim
+    user: node
+    restart: unless-stopped
+    read_only: true
+    env_file: [".web.env"]
+    environment:
+      PGHOST: db
+      PGDATABASE: polivalka
+      PGUSER: polivalka_web
+      PANEL_KEY: ${PANEL_KEY:?}
+    ports: ["127.0.0.1:18572:8080"]
+    volumes: ["./web.cjs:/web.cjs:ro", "./dist:/dist:ro"]
+    command: ["node", "/web.cjs"]

@@ -1,7 +1,5 @@
 {
-  "name":"polivalka",
-  "compatibility_date":"2026-02-12",
-  "main":"worker/index.ts",
-  "assets":{"directory":"./dist","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
-  "d1_databases":[{"binding":"DB","database_id":"5db41274-af8e-4a85-8a9f-2c4da620d69c","database_name":"polivalka","migrations_dir":"migrations"}]
+  "name": "polivalka",
+  "compatibility_date": "2026-02-12",
+  "main": "worker/relay.ts"
 }

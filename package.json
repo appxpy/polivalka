@@ -7,9 +7,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "local": "wrangler dev",
-    "deploy": "npm run build && wrangler deploy",
-    "bundle:ru": "esbuild server/api.mjs --platform=node --bundle --outfile=build/api.cjs --external:pg-native"
+    "local": "wrangler dev --config wrangler.local.jsonc",
+    "deploy": "sh server/deploy-web.sh",
+    "bundle:ru": "esbuild server/api.mjs --platform=node --bundle --outfile=build/api.cjs --external:pg-native",
+    "bundle:web": "esbuild server/web.mjs --platform=node --bundle --outfile=build/web.cjs --external:pg-native"
   },
   "repository": {
     "type": "git",
