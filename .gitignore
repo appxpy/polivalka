@@ -9,3 +9,4 @@ secrets.h
 build/
 *.bin
 *.elf
+__pycache__/

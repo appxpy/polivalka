@@ -1,22 +1,112 @@
-name: Check
-on: [push, pull_request]
+name: Polivalka
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+
 jobs:
-  web:
+  application:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: integration
+          POSTGRES_DB: polivalka_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - name: Verify OpenAPI bindings
+        run: |
+          go generate ./internal/api
+          test -z "$(git status --porcelain internal/api)" || { git status --short internal/api; exit 1; }
+      - run: go test -race ./...
+        env:
+          TEST_DATABASE_URL: postgres://postgres:integration@localhost:5432/polivalka_test?sslmode=disable
       - run: npm ci
       - run: npm test
-      - run: c++ -std=c++17 tests/valves.cpp firmware/polivalka/core.cpp -o /tmp/valves && /tmp/valves
-      - run: c++ -std=c++17 tests/link.cpp -o /tmp/link && /tmp/link
-      - run: npm run bundle:ru
-      - run: npm run bundle:web
-      - run: cp server/{schema.sql,test.mjs,test.sh,web-test.mjs,web.sql} build/ && cd build && sh test.sh
       - run: npm run build
-      - run: npx wrangler deploy --dry-run
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Browser tests
+        env:
+          BASE_URL: http://127.0.0.1:5192
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 5192 --strictPort &
+          curl --retry 10 --retry-connrefused --fail --silent "$BASE_URL" >/dev/null
+          npm run test:e2e
+      - name: Package tested application
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -o build/release/polivalka ./cmd/polivalka
+          tar -czf release.tar.gz dist -C build/release polivalka
+          python3 -m unittest discover -s deploy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-linux-amd64
+          path: release.tar.gz
+          retention-days: 14
+
+  hardware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 hardware/check.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: print
+          path: hardware/print/
+      - uses: arduino/setup-arduino-cli@v2
+      - run: bash firmware/install.sh
+      - run: bash firmware/ci.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32
+          path: build/firmware/
+          if-no-files-found: error
+
+  production:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [application, hardware]
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-linux-amd64
+      - name: Check main before promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
+      - name: Publish to appxpy-ru
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN_HOST: ${{ secrets.KNOWN_HOST }}
+        run: bash deploy/publish.sh
+      - name: Check public route
+        run: |
+          curl --retry 3 -fsS https://polivalka.appxpy.com/ | grep -q 'id="root"'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' https://polivalka.appxpy.com/api/state)" = 401

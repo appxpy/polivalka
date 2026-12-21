@@ -1,1 +1,0 @@
-CREATE TABLE sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);
