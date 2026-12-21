@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 10"><path fill="#ff591e" d="M0 10h5l5-5H5zM7 7.5h5l5-5h-5zM14 5h5l5-5h-5z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 10">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      path { animation: rise .42s cubic-bezier(.15,.85,.25,1) backwards }
+      path:nth-of-type(2) { animation-delay: .08s }
+      path:nth-of-type(3) { animation-delay: .16s }
+      @keyframes rise {
+        from { opacity: .18; transform: translate(-2px,2px) }
+        to { opacity: 1; transform: translate(0,0) }
+      }
+    }
+  </style>
+  <path fill="#ff591e" d="M0 10h5l5-5H5z"/>
+  <path fill="#ff591e" d="M7 7.5h5l5-5h-5z"/>
+  <path fill="#ff591e" d="M14 5h5l5-5h-5z"/>
+</svg>

@@ -1,0 +1,157 @@
+.pv-status {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.pv-status i:not(.muted) {
+  animation: pv-beacon 2s ease-out infinite;
+}
+@keyframes pv-beacon {
+  0% {
+    box-shadow: 0 0 0 0 #1c913e66;
+  }
+  78%,
+  100% {
+    box-shadow: 0 0 0 10px #1c913e00;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pv-status i:not(.muted) {
+    animation: none;
+  }
+}
+.pv-ping,
+.pv-beat,
+.pv-drive small {
+  font: 400 13px/1.5 var(--mono);
+  color: var(--mute);
+}
+.pv-ping,
+.pv-metrics span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.pv-ping {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+.pv-beat {
+  margin-top: 5px;
+}
+.pv-sysTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 36px;
+}
+.pv-sysTitle h1 {
+  margin: 0;
+}
+.pv-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 52px;
+  gap: 18px;
+}
+.pv-metrics div {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.pv-metrics span {
+  color: var(--mute);
+  margin-bottom: 8px;
+}
+.pv-metrics strong {
+  font-size: clamp(18px, 2.1vw, 32px);
+  letter-spacing: -0.05em;
+}
+.pv-drive {
+  display: grid;
+  grid-template-columns: 58px 1.3fr 1fr 0.75fr 0.65fr;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  font-size: 18px;
+}
+.pv-drive small {
+  display: block;
+  margin-bottom: 4px;
+}
+.pv-drive b {
+  background: #eae5dc;
+  text-align: center;
+  font: 500 30px/56px var(--mono);
+  border-radius: 9px;
+}
+.pv-drive[data-active="true"] b {
+  background: var(--orange);
+}
+.pv-drive strong {
+  font-size: 21px;
+}
+.pv-section .pv-history {
+  margin-top: 46px;
+}
+.pv-history select {
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 10px;
+  padding: 10px;
+}
+@media (max-width: 980px) {
+  .pv-header nav {
+    gap: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .pv-metrics {
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 34px;
+  }
+  .pv-drive {
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 12px 5px;
+    font-size: 15px;
+    position: relative;
+  }
+  .pv-drive b {
+    position: absolute;
+    top: 18px;
+    width: 48px;
+    line-height: 48px;
+  }
+  .pv-drive div:first-of-type {
+    grid-column: 1/-1;
+    padding-left: 60px;
+  }
+  .pv-drive small,
+  .pv-beat,
+  .pv-ping {
+    font-size: 11px;
+  }
+  .pv-drive strong {
+    font-size: 17px;
+  }
+  .pv-status {
+    gap: 8px;
+  }
+}
+.pv-history .pv-between {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pv-history .pv-between h2 {
+  white-space: nowrap;
+  flex: none;
+}
+.pv-history select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.pv-status i.muted.delayed {
+  background: #df8b26;
+}

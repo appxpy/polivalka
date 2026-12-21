@@ -1,0 +1,258 @@
+/* The header owns one navigation landmark across all viewport sizes. */
+:root {
+  --pv-top: env(safe-area-inset-top, 0px);
+  --pv-left: env(safe-area-inset-left, 0px);
+  --pv-right: env(safe-area-inset-right, 0px);
+  --pv-bottom: env(safe-area-inset-bottom, 0px);
+  --pv-tabs: 0px;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--pv-top) + 10px);
+  scroll-padding-bottom: calc(var(--pv-bottom) + var(--pv-tabs) + 16px);
+}
+body:has(.pv dialog[open]) {
+  overflow: hidden;
+}
+.pv-header nav svg {
+  display: none;
+}
+.pv {
+  padding-top: var(--pv-top);
+  padding-bottom: calc(var(--pv-bottom) + var(--pv-tabs) + 36px);
+}
+.pv .pv-run {
+  top: calc(var(--pv-top) + 8px);
+}
+.pv.pv-room {
+  padding-bottom: calc(var(--pv-bottom) + var(--pv-tabs));
+}
+.pv-room .room-hud {
+  top: calc(var(--pv-top) + 92px);
+}
+.pv-room .room-dock {
+  bottom: calc(var(--pv-tabs) + var(--pv-bottom) + 18px);
+}
+.pv .pv-dismiss {
+  right: calc(18px + var(--pv-right));
+  top: calc(12px + var(--pv-top));
+}
+.pv :is(.pv-dialog, .room-detail) {
+  max-height: min(
+    92dvh,
+    calc(100dvh - var(--pv-top) - var(--pv-bottom) - 24px)
+  );
+  max-width: calc(100vw - var(--pv-left) - var(--pv-right) - 20px);
+  inset: var(--pv-top) var(--pv-right) var(--pv-bottom) var(--pv-left);
+}
+.pv :is(button, select) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  .pv input,
+  .pv select,
+  .pv:not(.pv-room) .pv-history select {
+    font-size: 16px;
+  }
+  .pv .pv-tools button,
+  .pv .room-stats {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --pv-tabs: 64px;
+  }
+  .pv .pv-header nav {
+    position: fixed;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: calc(var(--pv-tabs) + var(--pv-bottom));
+    padding: 4px var(--pv-right) var(--pv-bottom) var(--pv-left);
+    border-top: 1px solid var(--line);
+    background: #f9f8f4f5;
+    -webkit-backdrop-filter: saturate(130%) blur(18px);
+    backdrop-filter: saturate(130%) blur(18px);
+    gap: 0;
+    color: var(--mute);
+  }
+  .pv.pv-room .pv-header nav {
+    background: #211d19ed;
+    border-color: #ffffff30;
+    color: #ebe5de;
+  }
+  .pv .pv-header nav svg {
+    display: block;
+  }
+  .pv.pv .pv-header nav button {
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    font-size: clamp(10px, 2.9vw, 13px);
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .pv.pv .pv-header nav [aria-current="page"] {
+    color: var(--ink);
+    font-weight: 800;
+  }
+  .pv.pv-room .pv-header nav [aria-current="page"] {
+    color: white;
+  }
+  .pv .pv-header nav [aria-current="page"] svg {
+    color: var(--orange);
+  }
+  .pv .pv-header nav [aria-current="page"]::after {
+    display: block;
+    width: 32px;
+    border-radius: 0 0 4px 4px;
+    inset: -5px auto auto 50%;
+    margin-left: -16px;
+  }
+  .pv .pv-channel-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    padding: 2px 0;
+  }
+  .pv .pv-channel-list button {
+    flex-shrink: 0;
+  }
+  .pv .pv-channel-list button:focus-visible {
+    outline-offset: -3px;
+  }
+  .pv.pv-room .pv-header {
+    height: 60px;
+  }
+  .pv-room .room-hud {
+    top: calc(var(--pv-top) + 74px);
+  }
+  .pv-room .room-dock {
+    gap: 10px;
+    bottom: calc(var(--pv-tabs) + var(--pv-bottom) + 10px);
+  }
+  .pv-reading span {
+    font-size: 12px;
+  }
+  .pv-room .pv-map::after {
+    background: linear-gradient(
+      #100b09e0,
+      #130c0870 20%,
+      transparent 36%,
+      transparent 54%,
+      #120b06e0 92%
+    );
+  }
+  .pv .pv-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - var(--pv-top) - 18px);
+    inset: auto 0 0;
+    padding: 24px 20px calc(18px + var(--pv-bottom));
+    border-radius: 24px 24px 0 0;
+    margin: 0;
+  }
+  .pv .pv-dialog h2 {
+    font-size: 24px;
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  .pv .pv-portrait {
+    height: min(64vw, 32svh);
+  }
+  .pv .pv-strip {
+    gap: 8px;
+    padding: 8px 0;
+  }
+  .pv .pv-hero {
+    gap: 14px;
+  }
+  .pv .pv-intro h1 {
+    margin-bottom: 10px;
+  }
+  .pv-room .pv-reading span {
+    display: none;
+  }
+  .pv-room .room-dock {
+    gap: 6px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .pv:not(.pv-room),
+  .pv.pv-room {
+    width: 100%;
+    padding-left: max(16px, var(--pv-left));
+    padding-right: max(16px, var(--pv-right));
+  }
+  .pv-room .room-hud,
+  .pv-room .room-dock {
+    left: max(16px, var(--pv-left));
+    right: max(16px, var(--pv-right));
+  }
+  .pv.pv-room .pv-header,
+  .pv:not(.pv-room) .pv-header {
+    height: 50px;
+  }
+  .pv-room .room-hud {
+    top: calc(56px + var(--pv-top));
+  }
+  .pv-room .room-dock {
+    bottom: calc(4px + var(--pv-tabs) + var(--pv-bottom));
+  }
+  .pv:not(.pv-room) .pv-brand,
+  .pv-room .pv-brand {
+    font-size: 21px;
+  }
+  .pv.pv .pv-header nav {
+    gap: 10px;
+  }
+  .pv.pv .pv-header nav button {
+    font-size: 13px;
+  }
+  .pv:not(.pv-room) .pv-header nav [aria-current]:after {
+    bottom: -3px;
+  }
+  .pv.pv .pv-tools .pv-mono {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .pv .pv-dialog {
+    padding-left: max(18px, var(--pv-left));
+    padding-right: max(18px, var(--pv-right));
+  }
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  :root {
+    --pv-tabs: 48px;
+  }
+  .pv.pv .pv-header nav button {
+    flex-direction: row;
+    font-size: 11px;
+  }
+  .pv .pv-header nav svg {
+    width: 17px;
+    height: 17px;
+  }
+  .pv .pv-header nav {
+    gap: 0;
+  }
+  .pv-room .room-dock {
+    bottom: calc(var(--pv-tabs) + var(--pv-bottom));
+  }
+}
+@media (max-width: 760px) and (max-height: 640px) and (orientation: portrait) {
+  .pv:not(.pv-room) .pv-header {
+    height: 50px;
+  }
+  .pv .pv-intro h1 {
+    font-size: 2.6rem;
+  }
+  .pv .pv-portrait {
+    height: min(63vw, 30svh);
+  }
+}

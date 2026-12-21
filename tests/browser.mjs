@@ -16,7 +16,7 @@ try {
       if (r.url().includes("/api/")) errors.push("Demo attempted API request");
     });
     await page.goto(
-      (process.env.BASE_URL || "http://127.0.0.1:5188") + "/#demo",
+      new URL("/#demo", process.env.BASE_URL || "http://127.0.0.1:4173").href,
     );
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("B · Монстера").click();
@@ -44,7 +44,40 @@ try {
     async function visit(name) {
       await button(name).click();
     }
+    await visit("Расписание");
+    await button("Добавить полив").click();
+    const modal = page.getByRole("dialog");
+    await modal.locator('input[type="time"]').fill("12:34");
+    await button("100 мл").click();
+    assert.equal(await button("100 мл").getAttribute("aria-pressed"), "true");
+    await button("Сохранить").click();
+    const toggle = page.getByRole("switch", { name: "Полив 12:34" });
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-checked"), "false");
+    await button("Удалить полив").click();
+    await button("Удалить").click();
+    await toggle.waitFor({ state: "detached" });
+
     await visit("Настройки");
+    await button("Ввести импульсы").click();
+    await modal.getByLabel("Закрытие, мкс").fill("1500");
+    await button("Сохранить").click();
+    await modal.getByRole("alert").waitFor();
+    await button("Скрыть ошибку").click();
+    assert.equal(await modal.getByRole("alert").count(), 0);
+    assert.equal(await modal.getByLabel("Закрытие, мкс").inputValue(), "1500");
+    await page.keyboard.press("Escape");
+    await button("Настроить положения").click();
+    await button("Начать настройку").click();
+    await button("Закрыть · 1920").click();
+    await page.getByLabel("Шаг регулировки").selectOption("20");
+    await button("Уменьшить импульс").click();
+    assert.equal(
+      await button("Закрыть · 1900").getAttribute("aria-pressed"),
+      "true",
+    );
+    await button("Отмена").click();
+    await page.getByText("1500 / 1920 мкс", { exact: false }).waitFor();
     await page.getByRole("heading", { name: "Логи" }).waitFor();
     assert(
       await page
@@ -66,7 +99,10 @@ try {
       ),
     );
     assert.deepEqual(errors, []);
-    console.log(width, "px · selection, add D/E, cap, run, stop and resume OK");
+    console.log(
+      width,
+      "px · plants, watering, schedules, valve drafts and 3D OK",
+    );
     await page.close();
   }
 } finally {

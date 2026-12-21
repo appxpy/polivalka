@@ -143,21 +143,11 @@ export class Demo {
           n = 1;
           while (s.rules.some((r) => r.id === n)) n++;
         }
-        s.device.pingMs = 82;
-        s.device.servos = s.channels.map((p) => ({
-          lastUs: p.openUs,
-          pwm: false,
-        }));
         s.rules = s.rules.filter((r) => r.id !== n);
         s.rules.push({ ...c.payload, id: n, channel: id });
         break;
       }
       case "ruleDelete":
-        s.device.pingMs = 82;
-        s.device.servos = s.channels.map((p) => ({
-          lastUs: p.openUs,
-          pwm: false,
-        }));
         s.rules = s.rules.filter((r) => r.id !== c.value);
         break;
       case "measureStop":

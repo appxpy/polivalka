@@ -1,0 +1,411 @@
+.pv-room {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 100dvh;
+  padding: 0 3vw;
+  color: white;
+  background: #453529;
+}
+.pv-room .pv-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.pv-room .pv-header {
+  height: 76px;
+  border-color: #ffffff36;
+}
+.pv-room .pv-header nav [aria-current]:after {
+  bottom: 0;
+}
+.pv-room .pv-alert,
+.pv-room .pv-run,
+.pv-room .pv-error,
+.pv-room .pv-note,
+.pv-room dialog {
+  color: var(--ink);
+}
+.pv-room .pv-run {
+  max-width: 680px;
+  max-height: 44dvh;
+}
+.pv-room .pv-alert {
+  max-width: 610px;
+}
+.room-shell,
+.pv-rig,
+.pv-map,
+.pv-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.pv-map canvas {
+  cursor: grab;
+  touch-action: none;
+}
+.pv-map canvas:active {
+  cursor: grabbing;
+}
+.pv-map:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#110c09bf, transparent 27%, transparent 74%, #160f0aaa),
+    radial-gradient(ellipse at center, transparent 54%, #1e120b55);
+}
+.room-hud,
+.room-dock {
+  position: absolute;
+  left: 3vw;
+  right: 3vw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  z-index: 1;
+  pointer-events: none;
+}
+.room-hud {
+  top: 94px;
+  text-shadow: 0 1px 5px #321a0e;
+}
+.room-hud .pv-ping,
+.room-hud .pv-beat {
+  color: white;
+}
+.room-hud .pv-status {
+  font-size: 17px;
+}
+.room-hud .pv-status i:not(.muted) {
+  background: #71f598;
+}
+.room-hud .pv-beat {
+  font-size: 12px;
+}
+.pv .room-stats,
+.room-controls,
+.pv .hotspot,
+.load-room {
+  color: white;
+  background: #201b16c9;
+  backdrop-filter: blur(16px);
+  border: 1px solid #ffffff44;
+  box-shadow: 0 4px 18px #1c0a001c;
+  pointer-events: auto;
+}
+.pv .room-stats {
+  font-weight: 650;
+  gap: 8px;
+  border-radius: 24px;
+  padding: 0 17px;
+  font-size: 14px;
+}
+.pv .hotspot {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 23px));
+  display: grid;
+  gap: 1px;
+  border-radius: 10px;
+  padding: 6px 11px;
+  z-index: 1;
+  min-height: 0;
+  transition: background 0.2s;
+  max-width: 14vw;
+}
+.pv .hotspot[hidden] {
+  display: none;
+}
+.pv .hotspot strong {
+  white-space: nowrap;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 100%;
+  min-width: 0;
+}
+.pv .hotspot small {
+  font: 11px var(--mono);
+  color: #f0e6dd;
+  white-space: nowrap;
+}
+.pv .hotspot:after,
+.pv .hotspot:before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 23px;
+  background: white;
+}
+.pv .hotspot:before {
+  top: calc(100% + 20px);
+  width: 7px;
+  height: 7px;
+  margin-left: -3px;
+  border-radius: 100%;
+  box-shadow: 0 0 0 4px #ffffff54;
+}
+.pv .hotspot[data-on="true"]:before {
+  background: var(--orange);
+}
+.room-dock {
+  bottom: max(24px, env(safe-area-inset-bottom));
+}
+.room-controls {
+  display: flex;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 32px;
+}
+.pv .room-controls button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.pv .room-controls button[aria-pressed="true"] {
+  color: #ff7d42;
+  background: #ffffff19;
+}
+.pv-reading {
+  display: grid;
+  gap: 4px;
+  text-shadow: 0 1px 7px #180e00;
+}
+.pv-reading b {
+  font-size: clamp(22px, 2.5vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+}
+.pv-reading span {
+  font-size: 14px;
+}
+.load-room {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 22px;
+  border-radius: 24px;
+  text-align: center;
+}
+.room-detail {
+  width: min(94vw, 880px);
+  max-height: 86dvh;
+  padding: 24px;
+  border: none;
+  background: var(--paper);
+  border-radius: 22px;
+}
+.room-detail::backdrop {
+  background: #19100b73;
+  backdrop-filter: blur(10px);
+}
+.room-detail .pv-between {
+  margin-bottom: 20px;
+}
+.room-detail .pv-metrics {
+  margin-bottom: 24px;
+}
+.room-detail .pv-metrics strong {
+  font-size: 18px;
+}
+.room-detail p {
+  font-size: 14px;
+  margin: 16px 0;
+}
+@media (hover: hover) {
+  .pv .hotspot:hover,
+  .pv .room-stats:hover,
+  .pv .room-controls button:hover {
+    background: #a9380c;
+  }
+  .pv-room .pv-header nav button:hover {
+    color: #ff945e;
+  }
+  .pv-room .pv-tools button:hover {
+    background: #ffffff20;
+  }
+}
+@media (max-width: 760px) {
+  .pv-room {
+    padding: 0 16px;
+  }
+  .room-hud,
+  .room-dock {
+    left: 16px;
+    right: 16px;
+  }
+  .room-hud {
+    top: 88px;
+    align-items: start;
+  }
+  .room-hud .pv-beat {
+    font-size: 10px;
+  }
+  .room-hud .pv-status {
+    font-size: 14px;
+  }
+  .pv .room-stats {
+    padding: 0 10px;
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .room-dock {
+    align-items: start;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .room-controls {
+    align-self: center;
+  }
+  .pv .hotspot {
+    max-width: 28vw;
+    padding: 4px 6px;
+    transform: translate(-50%, calc(-100% - 12px));
+    border-radius: 7px;
+  }
+  .pv .hotspot:after {
+    height: 12px;
+  }
+  .pv .hotspot:before {
+    top: calc(100% + 9px);
+  }
+  .pv .hotspot strong {
+    font-size: 11px;
+  }
+  .pv .hotspot small {
+    font-size: 9px;
+  }
+  .pv .hotspot:nth-of-type(n + 5) {
+    max-width: 17vw;
+    min-width: 38px;
+    padding-inline: 3px;
+  }
+  .pv .hotspot:nth-of-type(n + 5) span {
+    display: none;
+  }
+  .room-detail {
+    padding: 14px;
+  }
+}
+@media (max-height: 540px) {
+  .pv-room .pv-header {
+    height: 50px;
+  }
+  .room-hud {
+    top: 54px;
+  }
+  .room-dock {
+    bottom: 8px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .pv-reading span,
+  .room-hud .pv-beat,
+  .hotspot small {
+    display: none;
+  }
+}
+.pv .room-stats,
+.room-hud .pv-beat,
+.room-hud .pv-status,
+.room-hud .pv-ping {
+  white-space: nowrap;
+}
+.pv .room-stats {
+  flex: none;
+}
+.pv .hotspot:nth-of-type(4) {
+  max-width: none;
+}
+@media (max-width: 435px) {
+  .room-hud {
+    display: block;
+  }
+  .pv .room-stats {
+    position: absolute;
+    right: 0;
+    top: -5px;
+  }
+  .room-hud .pv-status {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .room-hud .pv-beat {
+    margin-top: 14px;
+  }
+  .room-hud .pv-ping {
+    padding-left: 6px;
+  }
+  .pv .hotspot:nth-of-type(n + 5) {
+    max-width: 15.4vw;
+  }
+}
+@media (max-width: 365px) {
+  .room-stats svg,
+  .room-hud .pv-ping svg {
+    display: none;
+  }
+  .pv .hotspot small {
+    font-size: 8px;
+  }
+}
+.pv .hotspot:nth-of-type(4) {
+  transform: translate(-50%, 25px);
+}
+.pv .hotspot:nth-of-type(4):after {
+  top: auto;
+  bottom: 100%;
+  height: 25px;
+}
+.pv .hotspot:nth-of-type(4):before {
+  top: -28px;
+}
+.pv .hotspot:nth-of-type(n + 5) {
+  width: clamp(42px, 6.4vw, 98px);
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 4px;
+}
+.pv .hotspot:nth-of-type(2) {
+  transform: translate(-50%, calc(-100% - 42px));
+}
+.pv .hotspot:nth-of-type(2):after {
+  height: 42px;
+}
+.pv .hotspot:nth-of-type(2):before {
+  top: calc(100% + 39px);
+}
+@media (max-width: 1180px), (min-aspect-ratio: 2) {
+  .pv .hotspot:nth-of-type(n + 5) span {
+    display: none;
+  }
+  .pv .hotspot:nth-of-type(n + 5) {
+    max-width: 5.9vw;
+    min-width: 0;
+  }
+  .pv .hotspot:nth-of-type(n + 5) small {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .pv .hotspot:nth-of-type(n + 5) {
+    max-width: 9vw;
+    width: 34px;
+  }
+  .pv .hotspot:nth-of-type(2) {
+    transform: translate(-50%, calc(-100% - 50px));
+  }
+  .pv .hotspot:nth-of-type(2):after {
+    height: 50px;
+  }
+  .pv .hotspot:nth-of-type(2):before {
+    top: calc(100% + 47px);
+  }
+}

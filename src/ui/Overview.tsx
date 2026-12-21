@@ -13,13 +13,7 @@ import {
 } from "lucide-react";
 import type { Channel, State } from "../../shared/api";
 
-export const letter = (i: number) => "ABCDE"[i];
-export const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-const pad = (n: number) => String(n).padStart(2, "0");
-export const clock = (minute: number) =>
-  pad(Math.floor(minute / 60)) + ":" + pad(minute % 60);
-export const zone = (m: number) =>
-  "UTC" + (m < 0 ? "−" : "+") + clock(Math.abs(m));
+import { pad, letter, days, clock, zone } from "../format";
 const dayMs = 86400000;
 
 function nextWater(state: State, plant: Channel, now: number) {

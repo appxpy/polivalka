@@ -3,7 +3,9 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-const mark = readFileSync("public/mark.svg", "utf8").match(/<path [^>]*\/>/)[0];
+const mark = readFileSync("public/mark.svg", "utf8")
+  .match(/<path [^>]*\/>/g)
+  .join("");
 for (const [file, size, width] of [
   ["apple-touch-icon", 180, 72],
   ["icons/app-192", 192, 72],

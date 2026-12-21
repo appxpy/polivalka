@@ -43,7 +43,7 @@ try {
       },
     });
   });
-  await page.goto(process.env.BASE_URL || "http://127.0.0.1:5188");
+  await page.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
   const water = page.getByRole("button", { name: "Полить", exact: true });
   await water.waitFor();
   for (const [ms, enabled, label] of [

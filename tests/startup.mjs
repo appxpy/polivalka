@@ -58,7 +58,7 @@ try {
         },
       });
     });
-    await page.goto(process.env.BASE_URL || "http://127.0.0.1:5192");
+    await page.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
     await page.locator(".boot:visible").waitFor();
     assert.equal(await page.locator(".login").count(), 0);
     assert.equal(

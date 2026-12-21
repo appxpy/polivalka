@@ -1,12 +1,12 @@
-import { Uptime } from "./Uptime";
-import { useContext } from "react";
-import { LinkContext, linkLabel, type PanelState } from "../link";
-import { useRef, lazy, Suspense } from "react";
-const Rig = lazy(() => import("./Rig"));
-import { useEffect, useState } from "react";
+import { useContext, useRef, useEffect, useState, lazy, Suspense } from "react";
 import { Activity, Cpu, Droplets, Timer } from "lucide-react";
 import type { State } from "../../shared/api";
-const letters = "ABCDE";
+import { LinkContext, linkLabel, type PanelState } from "../link";
+import { letters } from "../format";
+import { Uptime } from "./Uptime";
+
+const Rig = lazy(() => import("./Rig"));
+
 function stamp(at: number) {
   return new Date(at).toLocaleString("ru-RU", {
     day: "2-digit",
