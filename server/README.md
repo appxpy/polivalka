@@ -41,11 +41,11 @@ go test -race -count=1 ./internal/httpapi -run TestPanelAndDevice
 | DEVICE_TOKEN | Ключ прошивки для первого сообщения WebSocket |
 | PANEL_KEY | Ключ внутреннего API для серверных проверок |
 | JWT_SECRET | Ключ HS256 для сессий панели |
-| WEB_ORIGIN_KEY | Ключ входящего запроса от Worker |
+| WEB_ORIGIN_KEY | Ключ входящего запроса от локального HAProxy |
 
 Четыре ключа должны различаться и содержать минимум 32 байта каждый. Пароли PostgreSQL задаются отдельно. Доступ к таблицам контроллера нужен роли API с правами из [prepare.py](../deploy/prepare.py). При создании базы администратор применяет [schema.sql](schema.sql), создаёт роль polivalka_web с LOGIN и применяет [web.sql](web.sql). В panel.owner.key_hash хранится SHA-256 строки личного ключа владельца в UTF-8 без перевода строки. Смена JWT_SECRET завершит текущие сессии.
 
-На порту 8081 Worker передаёт запросы в `/polivalka/web/` с заголовком X-Polivalka-Origin. Для входа панель отправляет личный ключ в Authorization Bearer и получает защищённую cookie на 90 дней. Каждый запрос проверяет наличие сессии в panel.sessions. Выход удаляет запись.
+HAProxy передаёт запросы на порт контейнера 8081 в `/polivalka/web/` с заголовком X-Polivalka-Origin. Для входа панель отправляет личный ключ в Authorization Bearer и получает защищённую cookie на 90 дней. Каждый запрос проверяет наличие сессии в panel.sessions. Выход удаляет запись.
 
 На порту 8080 доступны `/polivalka/device` и внутренние маршруты `/polivalka/{state,uptime,commands}`. На обоих портах путь `/healthz` проверяет отклик процесса. Публикацию и проверку новой версии выполняет [CI](../.github/workflows/check.yml).
 

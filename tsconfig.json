@@ -4,12 +4,12 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "vite/client", "@cloudflare/workers-types"],
+    "types": ["node", "vite/client"],
     "skipLibCheck": true,
     "strict": true,
     "jsx": "react-jsx",
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "shared", "worker", "tests"]
+  "include": ["src", "shared", "tests"]
 }
