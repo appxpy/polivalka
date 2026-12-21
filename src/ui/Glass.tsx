@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef } from "react";
 import { MotionReady } from "../entrance";
-import { drawGlass } from "../glass";
+import { createGlass } from "../glass";
 
 export function Glass({
   scene,
@@ -11,22 +11,49 @@ export function Glass({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const ready = useContext(MotionReady);
+  const renderer = useRef<ReturnType<typeof createGlass>>(null);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    const canvas = ref.current!;
+    function init() {
+      renderer.current = createGlass(canvas, mobileDock);
+    }
+    init();
+    const lost = (event: Event) => {
+      event.preventDefault();
+      renderer.current = null;
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", init);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", init);
+      renderer.current?.dispose();
+      renderer.current = null;
+    };
+  }, [ready, mobileDock]);
   useLayoutEffect(() => {
     const canvas = ref.current!;
-    const context = canvas.getContext("2d");
-    if (!ready || !context) return;
+    if (!ready) return;
     const host = canvas.parentElement!;
     const hero = document.querySelector(".pv-hero");
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
     const transparency = matchMedia("(prefers-reduced-transparency: reduce)");
     let frame = 0,
       timer = 0;
-    // The portrait is stationary. Draw the rim before the first visible
-    // frame, independently of the title fade and logo timeline.
+    const picture = hero?.querySelector(".pv-art > img");
+    // Follow the CSS animation only while it moves. GSAP updates the
+    // parent transform on pointer movement, observed separately below.
     function paint() {
       frame = 0;
       if (document.hidden || transparency.matches) return;
-      drawGlass(context!, 0.24, -0.1);
+      if (!renderer.current) return;
+      renderer.current.draw(canvas, 0.24, -0.1);
+      if (
+        !mobileDock &&
+        picture?.getAnimations().some((a) => a.playState === "running")
+      )
+        schedule();
       canvas.style.opacity = "";
     }
     function schedule() {
@@ -62,7 +89,16 @@ export function Glass({
       attributes: true,
       attributeFilter: ["data-theme"],
     });
-    const picture = hero?.querySelector(".pv-art > img");
+    if (!mobileDock && picture?.parentElement) {
+      changes.observe(picture.parentElement, {
+        attributes: true,
+        attributeFilter: ["style"],
+      });
+      picture.addEventListener("animationstart", schedule);
+      picture.addEventListener("animationend", schedule);
+      picture.addEventListener("animationcancel", schedule);
+    }
+    canvas.addEventListener("webglcontextrestored", schedule);
     picture?.addEventListener("load", schedule);
     host.addEventListener("pointerenter", enter);
     host.addEventListener("pointermove", illuminate);
@@ -76,6 +112,10 @@ export function Glass({
       clearTimeout(timer);
       size.disconnect();
       changes.disconnect();
+      canvas.removeEventListener("webglcontextrestored", schedule);
+      picture?.removeEventListener("animationstart", schedule);
+      picture?.removeEventListener("animationend", schedule);
+      picture?.removeEventListener("animationcancel", schedule);
       picture?.removeEventListener("load", schedule);
       host.removeEventListener("pointerenter", enter);
       host.removeEventListener("pointermove", illuminate);

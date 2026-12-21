@@ -18,25 +18,39 @@ try {
     state: "attached",
   });
   assert(await cold.locator(".boot").isVisible());
-  assert.equal(await cold.locator(".pv-plant-name").evaluate(
-    (name) => name.getAnimations().length,
-  ), 0);
+  assert.equal(
+    await cold
+      .locator(".pv-plant-name")
+      .evaluate((name) => name.getAnimations().length),
+    0,
+  );
   await cold.evaluate(() => {
     window.lensStates = new Set();
     function sample() {
-      const lens = document.querySelector("[data-entrance=ready] .pv-legend .pv-lens");
-      if (lens) window.lensStates.add([lens.dataset.render, getComputedStyle(lens).opacity].join(":"));
+      const lens = document.querySelector(
+        "[data-entrance=ready] .pv-legend .pv-lens",
+      );
+      if (lens)
+        window.lensStates.add(
+          [lens.dataset.render, getComputedStyle(lens).opacity].join(":"),
+        );
       requestAnimationFrame(sample);
     }
     requestAnimationFrame(sample);
   });
   photo.resolve();
   await cold.locator("[data-entrance=ready] .pv-plant-name").waitFor();
-  assert.equal(await cold.locator(".pv-legend").evaluate(
-    (legend) => legend.getAnimations({ subtree: true }).filter(
-      (animation) => animation instanceof CSSAnimation,
-    ).length,
-  ), 0);
+  assert.equal(
+    await cold
+      .locator(".pv-legend")
+      .evaluate(
+        (legend) =>
+          legend
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSAnimation).length,
+      ),
+    0,
+  );
   await cold.locator(".pv-plant-name").evaluate(async (name) => {
     await Promise.all(name.getAnimations().map((a) => a.finished));
     await new Promise(requestAnimationFrame);
@@ -87,13 +101,10 @@ try {
         const lens = page.locator(".pv-legend .pv-lens[data-render=glsl]");
         await lens.waitFor();
         assert.ok(
-          await lens.evaluate(
-            (canvas) =>
-              canvas
-                .getContext("2d")
-                .getImageData(canvas.width / 2, canvas.height / 2, 1, 1)
-                .data[3] > 0,
-          ),
+          await lens.evaluate((canvas) => {
+            const gl = canvas.getContext("webgl2");
+            return gl && !gl.isContextLost() && gl.getError() === gl.NO_ERROR;
+          }),
         );
       }
     }

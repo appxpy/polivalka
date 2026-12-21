@@ -8,10 +8,10 @@ void main(){
   gl_Position=vec4(corner*2.-1.,0.,1.);
 }`;
 
-// Share one small WebGL drawing buffer across all lenses. Each instance keeps
-// its last frame as a bitmap so the GPU can sleep between interactions.
-function createRenderer() {
-  const surface = document.createElement("canvas");
+// The portrait renders directly to WebGL. The dock snapshots a small texture
+// of the page on demand, since its background also includes DOM elements.
+function createRenderer(lens?: HTMLCanvasElement) {
+  const surface = lens ?? document.createElement("canvas");
   const gl = surface.getContext("webgl2", {
     depth: false,
     antialias: false,
@@ -37,7 +37,8 @@ function createRenderer() {
     return null;
   }
   gl.useProgram(program);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  const sampler = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, sampler);
   for (const axis of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, axis, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -45,62 +46,135 @@ function createRenderer() {
   const dock = gl.getUniformLocation(program, "dock");
   const dark = gl.getUniformLocation(program, "dark");
   const light = gl.getUniformLocation(program, "light");
-  const texture = document.createElement("canvas").getContext("2d")!;
-  surface.addEventListener("webglcontextlost", () => {
-    renderer = null;
-  });
-  return (target: CanvasRenderingContext2D, x: number, y: number) => {
-    const canvas = target.canvas;
+  const imageRect = gl.getUniformLocation(program, "imageRect");
+  const imageAlpha = gl.getUniformLocation(program, "imageAlpha");
+  const texture = lens
+    ? null
+    : document.createElement("canvas").getContext("2d");
+  if (!lens && !texture) return null;
+  let source = "";
+  function dispose() {
+    gl!.deleteTexture(sampler);
+    gl!.deleteProgram(program);
+  }
+  function draw(canvas: HTMLCanvasElement, x: number, y: number) {
+    const gpu = gl!;
     const box = canvas.getBoundingClientRect();
     if (
       box.width < 2 ||
       box.height < 2 ||
-      box.bottom < 0 ||
-      box.top > innerHeight
+      (!lens && (box.bottom < 0 || box.top > innerHeight))
     )
       return;
     const scale = Math.min(2, devicePixelRatio);
     const w = Math.round(box.width * scale),
       h = Math.round(box.height * scale);
-    for (const buffer of [canvas, surface, texture.canvas]) {
+    for (const buffer of texture
+      ? [canvas, surface, texture.canvas]
+      : [canvas]) {
       if (buffer.width !== w) buffer.width = w;
       if (buffer.height !== h) buffer.height = h;
     }
-    texture.setTransform(
-      scale,
-      0,
-      0,
-      scale,
-      -box.left * scale,
-      -box.top * scale,
-    );
-    texture.clearRect(box.left, box.top, box.width, box.height);
-    drawBackdrop(texture, box);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      texture.canvas,
-    );
-    gl.viewport(0, 0, w, h);
-    gl.uniform2f(size, box.width, box.height);
-    gl.uniform1f(
+    if (texture) {
+      texture.setTransform(
+        scale,
+        0,
+        0,
+        scale,
+        -box.left * scale,
+        -box.top * scale,
+      );
+      texture.clearRect(box.left, box.top, box.width, box.height);
+      drawBackdrop(texture, box);
+      gpu.texImage2D(
+        gpu.TEXTURE_2D,
+        0,
+        gpu.RGBA,
+        gpu.RGBA,
+        gpu.UNSIGNED_BYTE,
+        texture.canvas,
+      );
+      gpu.uniform4f(imageRect, 0, 0, 1, 1);
+      gpu.uniform1f(imageAlpha, 1);
+    } else {
+      const photo = canvas
+        .closest(".pv-portrait")
+        ?.querySelector<HTMLImageElement>(".pv-art > img");
+      const loaded = photo?.complete && photo.naturalWidth ? photo : null;
+      const next = loaded?.currentSrc || "empty";
+      if (source !== next) {
+        if (loaded) {
+          gpu.texImage2D(
+            gpu.TEXTURE_2D,
+            0,
+            gpu.RGBA,
+            gpu.RGBA,
+            gpu.UNSIGNED_BYTE,
+            loaded,
+          );
+        } else {
+          gpu.texImage2D(
+            gpu.TEXTURE_2D,
+            0,
+            gpu.RGBA,
+            1,
+            1,
+            0,
+            gpu.RGBA,
+            gpu.UNSIGNED_BYTE,
+            null,
+          );
+        }
+        source = next;
+      }
+      if (loaded) {
+        const r = loaded.getBoundingClientRect();
+        const fit = Math.min(
+          r.width / loaded.naturalWidth,
+          r.height / loaded.naturalHeight,
+        );
+        const width = loaded.naturalWidth * fit;
+        const height = loaded.naturalHeight * fit;
+        gpu.uniform4f(
+          imageRect,
+          (r.left - box.left + (r.width - width) / 2) / box.width,
+          (r.top - box.top + (r.height - height) / 2) / box.height,
+          width / box.width,
+          height / box.height,
+        );
+        const dim =
+          loaded.dataset.plant === "ficus" &&
+          document.documentElement.dataset.theme === "dark";
+        gpu.uniform1f(
+          imageAlpha,
+          Number(getComputedStyle(loaded).opacity) * (dim ? 0.35 : 1),
+        );
+      } else {
+        gpu.uniform4f(imageRect, 0, 0, 1, 1);
+        gpu.uniform1f(imageAlpha, 0);
+      }
+    }
+    gpu.viewport(0, 0, w, h);
+    gpu.uniform2f(size, box.width, box.height);
+    gpu.uniform1f(
       dark,
       Number(
         document.documentElement.dataset.theme === "dark" ||
           !!canvas.closest(".pv-room"),
       ),
     );
-    gl.uniform1f(dock, Number(!!canvas.closest("nav")));
-    gl.uniform2f(light, x, y);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    target.clearRect(0, 0, w, h);
-    target.drawImage(surface, 0, 0);
-    canvas.dataset.render = "glsl";
-  };
+    gpu.uniform1f(dock, Number(!!canvas.closest("nav")));
+    gpu.uniform2f(light, x, y);
+    gpu.clear(gpu.COLOR_BUFFER_BIT);
+    gpu.drawArrays(gpu.TRIANGLES, 0, 3);
+    if (texture) {
+      const target = canvas.getContext("2d")!;
+      target.clearRect(0, 0, w, h);
+      target.drawImage(surface, 0, 0);
+    }
+    if (!canvas.dataset.render) canvas.dataset.render = "glsl";
+  }
+  return { draw, dispose };
 }
 
 // Only the intersecting photo and plot are sampled. System backdrop blur
@@ -144,16 +218,10 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, box: DOMRect) {
   }
 }
 
-let renderer: ReturnType<typeof createRenderer> | undefined;
-export function drawGlass(
-  target: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-) {
+export function createGlass(canvas: HTMLCanvasElement, dock: boolean) {
   try {
-    if (renderer === undefined) renderer = createRenderer();
-    renderer?.(target, x, y);
+    return createRenderer(dock ? undefined : canvas);
   } catch {
-    renderer = null;
+    return null;
   }
 }

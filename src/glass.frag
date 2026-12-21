@@ -9,6 +9,17 @@ uniform float dark;
 uniform float dock;
 uniform vec2 light;
 
+// Lens UV to object-fit:contain image UV. The dock uses identity coordinates.
+uniform vec4 imageRect;
+uniform float imageAlpha;
+vec4 sampleScene(vec2 point) {
+  vec2 coord = (point - imageRect.xy) / imageRect.zw;
+  if (dock < .5 && any(greaterThan(abs(coord - .5), vec2(.5)))) return vec4(0.);
+  vec4 pixel = texture(backdrop, coord);
+  pixel.a *= imageAlpha;
+  return pixel;
+}
+
 void main(){
   // Signed distance and outward gradient of a capsule in CSS pixels.
   vec2 p=(uv-.5)*size;
@@ -23,9 +34,9 @@ void main(){
   // Bend the sampled image at the rolled lip, with subtle colour separation.
   vec3 ray=refract(eye,normal,1./1.47);
   vec2 shift=ray.xy*(radius*1.25)/size;
-  vec4 scene=texture(backdrop,uv+shift);
-  scene.r=texture(backdrop,uv+shift*1.065).r;
-  scene.b=texture(backdrop,uv+shift*.935).b;
+  vec4 scene=sampleScene(uv+shift);
+  scene.r=sampleScene(uv+shift*1.065).r;
+  scene.b=sampleScene(uv+shift*.935).b;
 
   vec3 reflected=reflect(eye,normal);
   vec3 lamp=normalize(vec3(light-uv,.42));

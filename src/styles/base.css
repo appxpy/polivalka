@@ -780,11 +780,17 @@ body:has(.pv) {
 
 /* Animate one composited line, never individual glyphs or the glass labels. */
 @media (prefers-reduced-motion: no-preference) {
+  [data-entrance="ready"] .pv-hero[data-waiting] .pv-art img {
+    opacity: 0;
+  }
   [data-entrance="ready"] .pv-hero[data-waiting] .pv-plant-name {
     opacity: 0.32;
   }
   [data-entrance="ready"] .pv-hero:not([data-waiting]) .pv-plant-name {
     animation: pv-line-in 0.54s cubic-bezier(0.25, 0.63, 0.3, 1) backwards;
+  }
+  [data-entrance="ready"] .pv-hero:not([data-waiting]) .pv-art img {
+    animation: pv-portrait-in 0.54s cubic-bezier(0.25, 0.63, 0.3, 1) backwards;
   }
   @keyframes pv-line-in {
     from {
@@ -792,6 +798,16 @@ body:has(.pv) {
     }
     to {
       opacity: 1;
+    }
+  }
+  @keyframes pv-portrait-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(1.025);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
     }
   }
 }
