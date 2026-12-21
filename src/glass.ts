@@ -117,6 +117,13 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, box: DOMRect) {
       );
       const w = photo.naturalWidth * scale,
         h = photo.naturalHeight * scale;
+      // Canvas samples the raw photo before the portrait's CSS lighting.
+      ctx.save();
+      if (
+        photo.dataset.plant === "ficus" &&
+        document.documentElement.dataset.theme === "dark"
+      )
+        ctx.globalAlpha = 0.35;
       ctx.drawImage(
         photo,
         r.left + (r.width - w) / 2,
@@ -124,6 +131,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, box: DOMRect) {
         w,
         h,
       );
+      ctx.restore();
     }
   }
   const plot = document.querySelector(".pv-bars");

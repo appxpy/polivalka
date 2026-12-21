@@ -297,8 +297,35 @@
   background: #1d2022ee;
   color: #f2f3ec;
 }
-[data-theme="dark"] .pv .pv-lightbox:has(img[src$=".webp"]) {
-  background: #2e3132;
+/* Ficus is a transparent cutout. Keep the key light on the upper left
+   and let the concrete pot fall into the shadow of the glass dock. */
+[data-theme="dark"] .pv .pv-portrait:has(img[data-plant="ficus"]),
+[data-theme="dark"] .pv .pv-lightbox:has(img[src="/ficus-4k.webp"]) {
+  background: radial-gradient(
+    ellipse at 39% 12%,
+    #515a50,
+    #303735 39%,
+    #1d2123 75%,
+    #191b1d
+  );
+}
+[data-theme="dark"] .pv-art > img[data-plant="ficus"],
+[data-theme="dark"] .pv-magnify img[src="/ficus-4k.webp"] {
+  filter: hue-rotate(13deg) saturate(0.8) brightness(0.94) contrast(1.1);
+}
+[data-theme="dark"] .pv-art:has(> img[data-plant="ficus"])::after {
+  content: "";
+  position: absolute;
+  inset: 0 -20px -30px;
+  background:
+    linear-gradient(
+      180deg,
+      transparent 53%,
+      #10151924 67%,
+      #0e12166b 86%,
+      #101316cf
+    ),
+    linear-gradient(110deg, transparent 46%, #0b101546 66%, transparent 83%);
 }
 [data-theme="dark"] .login input {
   border-color: #515455;
