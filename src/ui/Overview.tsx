@@ -44,13 +44,17 @@ function nextWater(state: State, plant: Channel, now: number) {
 function PortraitViewer({ src, name }: { src: string; name: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [zoomed, zoom] = useState(false);
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button
         className="pv-expand"
         type="button"
         aria-label="Увеличить фото"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
       >
         <Expand size={18} />
       </button>
@@ -58,7 +62,10 @@ function PortraitViewer({ src, name }: { src: string; name: string }) {
         className="pv-lightbox"
         ref={dialog}
         aria-label={name}
-        onClose={() => zoom(false)}
+        onClose={() => {
+          setOpen(false);
+          zoom(false);
+        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
@@ -93,7 +100,7 @@ function PortraitViewer({ src, name }: { src: string; name: string }) {
               });
           }}
         >
-          <img alt={name} src={src} />
+          {open && <img alt={name} src={src} decoding="async" />}
         </button>
       </dialog>
     </>
@@ -121,11 +128,21 @@ export function Overview({
   blocked: boolean;
   system: () => void;
 }) {
+  const channels = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     setHighlight(null);
     setExpanded(false);
+    const rail = channels.current;
+    const tab = rail?.querySelector<HTMLButtonElement>("[aria-pressed=true]");
+    if (rail && tab && rail.scrollWidth > rail.clientWidth) {
+      const origin = rail.getBoundingClientRect();
+      const rect = tab.getBoundingClientRect();
+      if (rect.left < origin.left || rect.right > origin.right)
+        rail.scrollLeft +=
+          rect.left - origin.left + (rect.width - origin.width) / 2;
+    }
   }, [plant.id]);
   const d = state.device;
   const offset = d.utcOffset * 60000;
@@ -185,7 +202,7 @@ export function Overview({
   return (
     <>
       <div className="pv-strip">
-        <div className="pv-channel-list" aria-label="Растения">
+        <div ref={channels} className="pv-channel-list" aria-label="Растения">
           {[...state.channels]
             .sort((a, b) => a.id - b.id)
             .map((p) => (
@@ -260,7 +277,15 @@ export function Overview({
         <div className="pv-portrait">
           <div className="pv-art" aria-hidden="true">
             <span>{letter(plant.id)}</span>
-            {image ? <img alt="" data-plant={image} src={src} /> : null}
+            {image ? (
+              <img
+                alt=""
+                data-plant={image}
+                src={`/${image}-card.webp`}
+                decoding="async"
+                fetchPriority="high"
+              />
+            ) : null}
           </div>
           {image && <PortraitViewer src={src} name={plant.name} />}
           <div className="pv-legend">

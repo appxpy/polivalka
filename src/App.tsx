@@ -13,7 +13,9 @@ import {
   Plus,
   Check,
   X,
-  Menu,
+  CalendarDays,
+  Settings2,
+  Box,
   Power,
   Trash2,
   Minus,
@@ -37,6 +39,7 @@ type Props = {
   logout: () => void;
 };
 const paths = ["/", "/schedule", "/settings", "/system"];
+const tabIcons = [Sprout, CalendarDays, Settings2, Box];
 const tabs = ["Обзор", "Расписание", "Настройки", "Система"];
 const titles = {
   select: "Растения",
@@ -73,8 +76,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
   const [page, setPage] = useState(() =>
       Math.max(0, paths.indexOf(location.pathname)),
     ),
-    [chosen, choose] = useState(0),
-    [menu, toggle] = useState(false);
+    [chosen, choose] = useState(0);
   const [panel, setPanel] = useState<Panel | null>(null),
     [error, fail] = useState(""),
     [waiting, wait] = useState<Request["type"] | null>(null);
@@ -112,7 +114,6 @@ export default function App({ state: s, send, demo, logout }: Props) {
   useLayoutEffect(() => {
     if (running) {
       setPanel(null);
-      toggle(false);
       window.scrollTo(0, 0);
     }
   }, [running]);
@@ -163,7 +164,6 @@ export default function App({ state: s, send, demo, logout }: Props) {
   function show(p: Panel, r?: Rule) {
     fail("");
     setPanel(p);
-    toggle(false);
     setSlot(p === "plantAdd" ? slots[0] : id);
     setName(p === "rename" ? (plant?.name ?? "") : "");
     setVolume(!!maxMl);
@@ -199,15 +199,22 @@ export default function App({ state: s, send, demo, logout }: Props) {
   useLayoutEffect(() => {
     function back() {
       setPage(Math.max(0, paths.indexOf(location.pathname)));
-      toggle(false);
       setPanel(null);
     }
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
+  useLayoutEffect(() => {
+    document.title = tabs[page] + " · Polivalka";
+    const theme = document.querySelector('meta[name="theme-color"]');
+    theme?.setAttribute("content", page === 3 ? "#30271e" : "#f9f8f4");
+    return () => {
+      document.title = "Polivalka · Управление поливом";
+      theme?.setAttribute("content", "#f9f8f4");
+    };
+  }, [page]);
   function navigate(i: number) {
     go(i);
-    toggle(false);
     setPanel(null);
     fail("");
     window.scrollTo(0, 0);
@@ -357,16 +364,24 @@ export default function App({ state: s, send, demo, logout }: Props) {
           <img src="/mark.svg" alt="" />
           polivalka
         </button>
-        <nav className={menu ? "pv-open" : ""}>
-          {tabs.map((t, i) => (
-            <button
-              key={t}
-              aria-current={page === i ? "page" : undefined}
-              onClick={() => navigate(i)}
-            >
-              {t}
-            </button>
-          ))}
+        <nav aria-label="Разделы">
+          {tabs.map((t, i) => {
+            const Icon = tabIcons[i];
+            return (
+              <button
+                key={t}
+                aria-current={page === i ? "page" : undefined}
+                onClick={() => navigate(i)}
+              >
+                <Icon
+                  size={22}
+                  strokeWidth={page === i ? 2.3 : 1.8}
+                  aria-hidden="true"
+                />
+                {t}
+              </button>
+            );
+          })}
         </nav>
         <div className="pv-tools">
           {demo && <span className="pv-mono">Демо</span>}
@@ -376,14 +391,6 @@ export default function App({ state: s, send, demo, logout }: Props) {
             onClick={logout}
           >
             <Power size={19} />
-          </button>
-          <button
-            className="pv-menu"
-            aria-label="Меню"
-            aria-expanded={menu}
-            onClick={() => toggle(!menu)}
-          >
-            <Menu />
           </button>
         </div>
       </header>

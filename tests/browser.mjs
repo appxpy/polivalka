@@ -42,7 +42,6 @@ try {
       ),
     );
     async function visit(name) {
-      if (width < 761) await button("Меню").click();
       await button(name).click();
     }
     await visit("Настройки");

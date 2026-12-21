@@ -5,9 +5,13 @@
   align-items: center;
   justify-content: center;
   gap: 5vw;
-  background: #faf6ef;
+
   color: #191918;
-  padding: 6vw;
+  background: #f9f8f4;
+  padding: max(6vw, env(safe-area-inset-top))
+    max(6vw, env(safe-area-inset-right)) max(6vw, env(safe-area-inset-bottom))
+    max(6vw, env(safe-area-inset-left));
+
   font:
     500 16px "Manrope Variable",
     sans-serif;

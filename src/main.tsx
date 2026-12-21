@@ -97,22 +97,34 @@ function Root() {
       return () => clearInterval(timer);
     }
     if (!active) return;
-    let off = false;
+    // iOS suspends timers in the background. Refresh the snapshot on return
+    // without replaying commands or starting a second polling loop.
+    let generation = 0;
+    let timer: number | undefined;
     async function run() {
-      while (!off) {
-        const snapshot = await poll().catch(() => null);
-        await wait(
-          document.hidden
-            ? 5000
-            : snapshot?.online && snapshot.device.phase !== "idle"
-              ? 450
-              : 1700,
-        );
-      }
+      clearTimeout(timer);
+      const current = ++generation;
+      if (document.hidden) return;
+      const snapshot = await poll().catch(() => null);
+      if (current !== generation || document.hidden) return;
+      timer = window.setTimeout(
+        run,
+        snapshot?.online && snapshot.device.phase !== "idle" ? 450 : 1700,
+      );
     }
-    run();
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) void run();
+    }
+    document.addEventListener("visibilitychange", run);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("online", run);
+    void run();
     return () => {
-      off = true;
+      ++generation;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", run);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("online", run);
     };
   }, [demo, active]);
   async function send(input: Omit<Command, "id">) {
