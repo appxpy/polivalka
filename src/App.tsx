@@ -138,7 +138,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
         clearProps: "transform,opacity",
       });
       if (page === 0 && plant) {
-        gsap.from(".pv-art", {
+        gsap.from(".pv-art > img", {
           opacity: 0,
           x: 18,
           duration: 0.24,

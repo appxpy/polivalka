@@ -198,7 +198,15 @@ export function Overview({
         <div className="pv-portrait">
           <div className="pv-art" aria-hidden="true">
             <span>{letter(plant.id)}</span>
-            {image ? <img alt="" src={"/" + image + ".png"} /> : null}
+            {image ? (
+              <img
+                alt=""
+                data-plant={image}
+                src={
+                  image === "ficus" ? "/ficus.png?v=2" : "/" + image + ".png"
+                }
+              />
+            ) : null}
           </div>
           <div className="pv-legend">
             <span className="pv-mono">
