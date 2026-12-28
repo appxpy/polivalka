@@ -98,7 +98,11 @@ function chartModel(
 ) {
   const { points, min, max, avg } = series(rows, track.read);
   const step = track.decimals ? 0.1 : 1;
-  const padding = Math.max((max - min) * 0.14, step * 2);
+  // Avoid magnifying a couple of counts of ADC noise into a large excursion.
+  const padding = Math.max(
+    (max - min) * 0.14,
+    track.key === "soil" ? 16 : step * 3,
+  );
   const lower = Math.floor((min - padding) / step) * step;
   const upper = Math.ceil((max + padding) / step) * step;
   const y = (v: number) => ((upper - v) / (upper - lower)) * 100;
@@ -165,6 +169,8 @@ function Plot({
   cursor,
   focus,
   selected,
+  active,
+  bottom,
 }: {
   model: ChartModel;
   start: number;
@@ -173,8 +179,10 @@ function Plot({
   cursor: number | null;
   focus: (at: number | null) => void;
   selected: Reading | undefined;
+  active: boolean;
+  bottom: boolean;
 }) {
-  const { track: t, total, upper, lower, min, max, avg, y } = model;
+  const { track: t, total, upper, lower, min, max, y } = model;
   const Icon = t.icon;
   const v = selected ? t.read(selected) : null;
   const at = cursor ?? selected?.at ?? start + span;
@@ -202,24 +210,7 @@ function Plot({
           {value}
           <span>{t.unit}</span>
         </div>
-        {total > 0 ? (
-          <dl className="sn-stats">
-            {(
-              [
-                ["Мин", min],
-                ["Сред", avg],
-                ["Макс", max],
-              ] as const
-            ).map(([label, n]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{fmt(n)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <small>Нет показаний за период</small>
-        )}
+        {t.key === "soil" && total > 0 && <small>Чем ниже, тем влажнее</small>}
       </div>
       {total > 0 ? (
         <div className="sn-frame">
@@ -273,7 +264,7 @@ function Plot({
             {v != null && (
               <i className="sn-dot" style={{ left, top: y(v) + "%" }} />
             )}
-            {cursor !== null && (
+            {cursor !== null && active && (
               <span
                 className="sn-tag"
                 style={{ left: "clamp(55px," + left + ",100% - 55px)" }}
@@ -281,21 +272,7 @@ function Plot({
                 {when}
               </span>
             )}
-            <div
-              className="sn-ticks"
-              data-short={span < 8 * minute}
-              aria-hidden="true"
-            >
-              {Array.from({ length: 9 }, (_, i) => (
-                <span key={i} style={{ left: i * 12.5 + "%" }}>
-                  {stamp(
-                    start + Math.round((i * span) / 8 / minute) * minute,
-                    offset,
-                    span >= 8 * 1440 * minute ? "day" : "time",
-                  )}
-                </span>
-              ))}
-            </div>
+            {bottom && <TimeAxis start={start} span={span} offset={offset} />}
           </div>
         </div>
       ) : (
@@ -306,6 +283,73 @@ function Plot({
         </div>
       )}
     </section>
+  );
+}
+
+function TimeAxis({
+  start,
+  span,
+  offset,
+}: {
+  start: number;
+  span: number;
+  offset: number;
+}) {
+  const intervals = span < 8 * minute ? 4 : 8;
+  return (
+    <div className="sn-ticks" data-compact={intervals === 4} aria-hidden="true">
+      {Array.from({ length: intervals + 1 }, (_, i) => {
+        const at = start + Math.round((i * span) / intervals / minute) * minute;
+        const date = stamp(at, offset, "day");
+        const time = stamp(at, offset, "time");
+        return (
+          <span key={at} style={{ left: (i * 100) / intervals + "%" }}>
+            {span >= 1440 * minute ? date : time}
+            {span >= 1440 * minute && span < 8 * 1440 * minute && (
+              <em>{time}</em>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function Summary({ model, total }: { model: ChartModel[]; total: number }) {
+  return (
+    <table className="sn-summary" aria-label="Сводка за период">
+      <thead>
+        <tr>
+          <th>Показатель</th>
+          <th>Мин.</th>
+          <th>Сред.</th>
+          <th>Макс.</th>
+          <th>Замеры</th>
+        </tr>
+      </thead>
+      <tbody>
+        {model.map((m) => {
+          const t = m.track;
+          return (
+            <tr key={t.key}>
+              <th scope="row">
+                {t.title}
+                <small>
+                  {t.key === "soil" ? "HW-390" : "SHT41"} · {t.unit}
+                </small>
+              </th>
+              {[m.min, m.avg, m.max].map((v, i) => (
+                <td key={i}>{m.total ? format(v, t.decimals ? 2 : 0) : "—"}</td>
+              ))}
+              <td title={"Из " + count(total)}>
+                {count(m.total)}
+                {m.total < total && <small>из {count(total)}</small>}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -396,6 +440,7 @@ export function Sensors({
   const [minutes, range] = useState(1440);
   const [end, until] = useState<number | null>(null);
   const [cursor, focus] = useState<number | null>(null);
+  const [active, setActive] = useState("");
   const { data, failed, retry } = useReadings(demo, minutes, end);
   const last = data?.readings.at(-1);
   const right = end ?? floorMinute(data?.now ?? Date.now());
@@ -424,7 +469,19 @@ export function Sensors({
   const fresh = !!(last && data && data.now - last.at < minute * 2);
   const live = !failed && !historical && fresh;
   const showTime = (at: number) => stamp(at, offset);
-  const latest = last ? showTime(last.at) : "";
+  const latest = last ? stamp(last.at, offset, live ? "time" : "both") : "";
+  const windowLabel =
+    stamp(start, offset, "day") === stamp(right, offset, "day")
+      ? showTime(start) + "–" + stamp(right, offset, "time")
+      : showTime(start) + " – " + showTime(right);
+  const portrait = /фикус|ficus/i.test(name)
+    ? "ficus"
+    : /монстер|monstera/i.test(name)
+      ? "monstera"
+      : /бонс|bonsai/i.test(name)
+        ? "bonsai"
+        : null;
+  const bottom = model?.findLast((m) => m.total > 0);
   const move = (target: number | null) => {
     focus(null);
     until(target);
@@ -451,74 +508,80 @@ export function Sensors({
             ? "Обновлено"
             : "Последний замер";
   return (
-    <div className="sn">
+    <div className="sn" role="region" aria-label="Датчики">
       <header className="sn-head">
-        <div>
-          <div className="sn-status">
-            <i data-live={live} />
-            {demo ? "Демо · " : ""}
-            {status}
-            {last && " " + latest}
-          </div>
-          <h1>Датчики</h1>
-        </div>
-        <div className="sn-actions">
-          {channelOptions.length > 1 && (
-            <Dropdown
-              label="Растение"
-              value={channel}
-              options={channelOptions}
-              onChange={choose}
+        <div className="sn-plant">
+          {portrait && (
+            <img
+              src={"/" + portrait + "-card.webp"}
+              alt=""
+              width="90"
+              height="100"
+              className="sn-photo"
             />
           )}
-          <button
-            className="sn-csv"
-            aria-label="Скачать CSV"
-            title="Все каналы за период, время в UTC"
-            disabled={!last}
-            onClick={() => data && download(data.readings, demo)}
-          >
-            <Download size={17} />
-            CSV
-          </button>
+          <div>
+            <h1 data-long={name.length > 12}>
+              {channelOptions.length > 1 ? (
+                <Dropdown
+                  label="Растение"
+                  value={channel}
+                  options={channelOptions}
+                  onChange={choose}
+                />
+              ) : (
+                name || "Датчики"
+              )}
+            </h1>
+            <div className="sn-status">
+              <i data-live={live} />
+              {demo ? "Демо · " : ""}
+              {status}
+              {last && " " + latest}
+            </div>
+          </div>
         </div>
-      </header>
-      <div className="sn-filters">
-        <div className="sn-periods" role="group" aria-label="Период наблюдения">
-          {periods.map(([n, title]) => (
+        <div className="sn-filters">
+          <div
+            className="sn-periods"
+            role="group"
+            aria-label="Период наблюдения"
+          >
+            {periods.map(([n, title]) => (
+              <button
+                key={n}
+                aria-pressed={minutes === n}
+                onClick={() => {
+                  range(n);
+                  move(null);
+                }}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+          <div className="sn-calendar">
             <button
-              key={n}
-              aria-pressed={minutes === n}
+              aria-label="Раньше"
+              disabled={data?.since == null || left <= data.since}
+              onClick={() => move(left - minute)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <span>{data ? windowLabel : "…"}</span>
+            <button
+              aria-label="Позже"
+              disabled={!historical || !data}
               onClick={() => {
-                range(n);
-                move(null);
+                const next = right + minutes * minute;
+                move(data && next < floorMinute(data.now) ? next : null);
               }}
             >
-              {title}
+              <ChevronRight size={17} />
             </button>
-          ))}
+          </div>
         </div>
-        <div className="sn-calendar">
-          <button
-            aria-label="Раньше"
-            disabled={data?.since == null || left <= data.since}
-            onClick={() => move(left - minute)}
-          >
-            <ChevronLeft size={17} />
-          </button>
-          <span>{data ? showTime(start) + " — " + showTime(right) : "…"}</span>
-          <button
-            aria-label="Позже"
-            disabled={!historical || !data}
-            onClick={() => {
-              const next = right + minutes * minute;
-              move(data && next < floorMinute(data.now) ? next : null);
-            }}
-          >
-            <ChevronRight size={17} />
-          </button>
-        </div>
-      </div>
+      </header>
       {failed && (
         <div role="alert" className="sn-error">
           Нет ответа от сервера. <button onClick={retry}>Повторить</button>
@@ -526,50 +589,54 @@ export function Sensors({
       )}
       {data && model && last ? (
         <div>
+          <div className="sn-tracks">
+            {model.map((m) => (
+              <Plot
+                key={m.track.key}
+                model={m}
+                start={start}
+                span={span}
+                offset={offset}
+                cursor={selectedTime}
+                focus={(at) => {
+                  setActive(m.track.key);
+                  focus(at);
+                }}
+                active={active === m.track.key}
+                bottom={bottom === m}
+                selected={selected}
+              />
+            ))}
+          </div>
           <div className="sn-caption">
             <span>
-              {selectedTime !== null
-                ? showTime(selectedTime)
-                : "Замеры · " + count(data.readings.length)}{" "}
-              · {zone(offset)}
+              {selectedTime !== null ? showTime(selectedTime) : "Шаг 1 мин"} ·{" "}
+              {zone(offset)}
             </span>
             {selectedTime !== null || historical ? (
               <button onClick={() => move(null)}>К последним</button>
             ) : (
               <span>
-                {missed ? "Пропуски · " + count(missed) + " мин" : "Шаг 1 мин"}
+                {missed
+                  ? "Пропуски · " + count(missed) + " мин"
+                  : "Замеры · " + count(data.readings.length)}
               </span>
             )}
           </div>
-          {model.map((m) => (
-            <Plot
-              key={m.track.key}
-              model={m}
-              start={start}
-              span={span}
-              offset={offset}
-              cursor={selectedTime}
-              focus={focus}
-              selected={selected}
-            />
-          ))}
-          <div className="sn-footer">
-            <p>
-              <b>HW-390</b> Чем ниже АЦП, тем влажнее грунт. Шкала без
-              калибровки.
-            </p>
-            <p>
-              <b>SHT41</b> Температура и относительная влажность воздуха.
-            </p>
+          <div className="sn-report">
+            <h2>За период</h2>
+            <button
+              className="sn-csv"
+              aria-label="Скачать CSV"
+              title="Все каналы за период, время в UTC"
+              disabled={!last}
+              onClick={() => data && download(data.readings, demo)}
+            >
+              <Download size={17} />
+              CSV
+            </button>
           </div>
-          <div className="sn-counts">
-            {model.map((m) => (
-              <span key={m.track.key}>
-                {m.track.title} · {count(m.total)} из{" "}
-                {count(data.readings.length)}
-              </span>
-            ))}
-          </div>
+          <Summary model={model} total={data.readings.length} />
           <Journal
             key={minutes + "-" + end}
             rows={data.readings}
@@ -597,7 +664,9 @@ export function Sensors({
                 )}
               </>
             ) : (
-              <span>Загружаем показания…</span>
+              <div role="status" className="sn-loading">
+                Загружаем показания…
+              </div>
             )}
           </div>
         )
