@@ -187,11 +187,12 @@ func TestPanelAndDevice(t *testing.T) {
 	sendSample := func(at int64, adc int, weather string) {
 		raw := fmt.Sprintf(`{"snapshot":%s,"reading":{"at":%d,"soil":[%d,null,null,null,null],%s}}`, snapshot, at, adc, weather)
 		var ack struct {
-			Sensors    bool
-			RecordedAt int64
+			Sensors       bool
+			SampleSeconds int
+			RecordedAt    int64
 		}
 		msg := exchange(raw)
-		if err := json.Unmarshal([]byte(msg), &ack); err != nil || !ack.Sensors || ack.RecordedAt != at {
+		if err := json.Unmarshal([]byte(msg), &ack); err != nil || !ack.Sensors || ack.SampleSeconds != 10 || ack.RecordedAt != at {
 			t.Fatal(msg, err)
 		}
 	}
@@ -209,6 +210,17 @@ func TestPanelAndDevice(t *testing.T) {
 	page, _ := call(fmt.Sprintf("readings?minutes=1&end=%d", minute-120000), keys.Panel, "", "", 200)
 	if !strings.Contains(page, "[2412") || strings.Contains(page, "[2256") {
 		t.Fatal(page)
+	}
+	for _, offset := range []int64{10000, 50000, 50000} {
+		sendSample(minute+offset, 2400, `"stepSeconds":10,"temperature":null,"humidity":null`)
+	}
+	raw, _ := call(fmt.Sprintf("readings?minutes=1&step=10&end=%d", minute), keys.Panel, "", "", 200)
+	if strings.Count(raw, `"at":`) != 3 || strings.Count(raw, `"stepSeconds":10`) != 2 {
+		t.Fatal(raw)
+	}
+	merged, _ := call(fmt.Sprintf("readings?minutes=1&step=60&end=%d", minute), keys.Panel, "", "", 200)
+	if strings.Count(merged, `"at":`) != 1 || !strings.Contains(merged, `[2352,null`) || !strings.Contains(merged, `"temperature":25.37`) {
+		t.Fatal(merged)
 	}
 	call("web/api/commands", token, origin, timed, 202)
 	call("commands", keys.Panel, "", timed, 409)
@@ -252,4 +264,53 @@ func TestPanelAndDevice(t *testing.T) {
 		t.Fatalf("idle socket not closed by server, %v", err)
 	}
 	call("commands", keys.Panel, "", strings.Replace(timed, "water", "offline", 1), 409)
+}
+
+func TestSensorRetention(t *testing.T) {
+	db := database(t)
+	ctx := t.Context()
+	store := postgres.Controller{DB: db}
+	base := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	timestamp := base.UnixMilli()
+	_, err := db.Exec(ctx, `INSERT INTO sensor_readings(at,soil,temperature,humidity,step_s) VALUES
+ ($1::bigint,ARRAY[0,NULL,80,90,60],20,40,10),
+ ($1::bigint+10000,ARRAY[60,NULL,80,90,60],NULL,NULL,10),
+ ($1::bigint+60000,ARRAY[300,NULL,80,90,60],24,50,10),
+ ($1::bigint+240000,ARRAY[777,NULL,80,90,60],21,55,60)`, timestamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(age time.Duration, n, step, value int) {
+		t.Helper()
+		for i := 0; i < 3; i++ {
+			more, err := store.MaintainReadings(ctx, base.Add(age))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if i > 0 && !more {
+				break
+			}
+		}
+		h, err := store.Readings(ctx, timestamp, timestamp+600000, 10)
+		if err != nil || len(h.Readings) != n {
+			t.Fatalf("age %v: %v rows %v", age, len(h.Readings), err)
+		}
+		if n == 0 {
+			return
+		}
+		r := h.Readings[0]
+		if r.StepSeconds != step || r.At != timestamp || int(*r.Soil[0]) != value || r.Soil[1] != nil {
+			t.Fatalf("age %v row %+v ADC %d", age, r, *r.Soil[0])
+		}
+		if step == 120 && (*r.Temperature != 22 || *r.Humidity != 45) {
+			t.Fatal("missing samples must not bias averages")
+		}
+	}
+	const day = 24 * time.Hour
+	check(7*day, 4, 10, 0)
+	check(7*day+time.Minute, 3, 60, 30)
+	check(30*day, 3, 60, 30)
+	check(30*day+2*time.Minute, 2, 120, 120)
+	check(365*day, 2, 120, 120)
+	check(365*day+6*time.Minute, 0, 0, 0)
 }

@@ -691,6 +691,23 @@ func (s *GetReadingsOK) Validate() error {
 	return nil
 }
 
+func (s GetReadingsStep) Validate() error {
+	switch s {
+	case 10:
+		return nil
+	case 60:
+		return nil
+	case 120:
+		return nil
+	case 600:
+		return nil
+	case 3600:
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *GetUptimeOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -959,7 +976,7 @@ func (s *Reading) Validate() error {
 			MinExclusive:  false,
 			MaxExclusive:  false,
 			MultipleOfSet: true,
-			MultipleOf:    60000,
+			MultipleOf:    10000,
 			Pattern:       nil,
 		}).Validate(int64(s.At)); err != nil {
 			return errors.Wrap(err, "int")
@@ -968,6 +985,34 @@ func (s *Reading) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "at",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.StepSeconds.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           10,
+					MaxSet:        true,
+					Max:           3600,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "stepSeconds",
 			Error: err,
 		})
 	}

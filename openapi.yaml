@@ -45,8 +45,8 @@ paths:
   /api/readings:
     get:
       operationId: getReadings
-      summary: Минутные показания грунта и воздуха от старых к новым
-      description: Окно включает последнюю минуту. Время UTC. Пропущенные минуты не заполняются.
+      summary: Показания грунта и воздуха от старых к новым
+      description: Окно включает последнюю минуту. Время UTC. Пропуски не заполняются.
       security: [{owner: []}, {session: []}]
       parameters:
         - name: minutes
@@ -57,9 +57,13 @@ paths:
           in: query
           description: Последняя минута включительно, по умолчанию текущая.
           schema: {type: integer, format: int64, minimum: 0, maximum: 4102444800000}
+        - name: step
+          in: query
+          description: Минимальный шаг в секундах. При 10 и окне до суток выдаются сохранённые точки. Для более длинных окон минимум 60 секунд.
+          schema: {type: integer, enum: [10, 60, 120, 600, 3600], default: 60}
       responses:
         '200':
-          description: Время сервера, начало сбора и оригинальные замеры в выбранном окне.
+          description: Время сервера, начало сбора и точки с указанным шагом в выбранном окне.
           content:
             application/json:
               schema:
@@ -186,7 +190,8 @@ paths:
                 required: [command]
                 properties:
                   sensors: {type: boolean, description: Сервер поддерживает приём показаний.}
-                  recordedAt: {type: integer, format: int64, description: Подтверждение сохранённой минуты.}
+                  sampleSeconds: {type: integer, description: Минимальный поддерживаемый шаг в секундах.}
+                  recordedAt: {type: integer, format: int64, description: Подтверждение сохранённого замера.}
                   command: {$ref: '#/components/schemas/NullableCommand'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -222,7 +227,8 @@ components:
       additionalProperties: false
       required: [at, soil, temperature, humidity]
       properties:
-        at: {type: integer, format: int64, minimum: 1704067200000, maximum: 4102444800000, multipleOf: 60000}
+        at: {type: integer, format: int64, minimum: 1704067200000, maximum: 4102444800000, multipleOf: 10000}
+        stepSeconds: {type: integer, minimum: 10, maximum: 3600, description: Шаг точки в секундах. Для старых плат по умолчанию 60.}
         soil:
           type: array
           description: Медианы 12-битных показаний АЦП для A–E. null означает отсутствие данных.

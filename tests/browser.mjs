@@ -190,6 +190,18 @@ try {
     assert.match(await plot.getAttribute("aria-valuetext"), /Нет данных/);
     await button("К последним").click();
     await button("1 ч").click();
+    const bounds = await plot.boundingBox();
+    await page.mouse.move(bounds.x + bounds.width * 0.75, bounds.y + 15);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * 0.25, bounds.y + 15, {
+      steps: 5,
+    });
+    assert.equal(await page.locator(".sn-brush").count(), 3);
+    await page.mouse.up();
+    await button("Вернуть период").waitFor();
+    assert(Number(await plot.getAttribute("aria-valuemax")) < 59);
+    await button("Вернуть период").click();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "59");
     await page.locator(".sn-log summary").click();
     assert.equal(await page.locator(".sn-log tbody tr").count(), 10);
     assert(

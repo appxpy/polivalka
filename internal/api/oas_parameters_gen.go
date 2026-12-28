@@ -18,6 +18,10 @@ type GetReadingsParams struct {
 	Minutes int
 	// Последняя минута включительно, по умолчанию текущая.
 	End OptInt64 `json:",omitempty,omitzero"`
+	// Минимальный шаг в секундах. При 10 и окне до суток
+	// выдаются сохранённые точки. Для более длинных окон
+	// минимум 60 секунд.
+	Step OptGetReadingsStep `json:",omitempty,omitzero"`
 }
 
 func unpackGetReadingsParams(packed middleware.Parameters) (params GetReadingsParams) {
@@ -35,6 +39,15 @@ func unpackGetReadingsParams(packed middleware.Parameters) (params GetReadingsPa
 		}
 		if v, ok := packed[key]; ok {
 			params.End = v.(OptInt64)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "step",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Step = v.(OptGetReadingsStep)
 		}
 	}
 	return params
@@ -158,6 +171,67 @@ func decodeGetReadingsParams(args [0]string, argsEscaped bool, r *http.Request) 
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "end",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: step.
+	{
+		val := GetReadingsStep(60)
+		params.Step.SetTo(val)
+	}
+	// Decode query: step.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "step",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStepVal GetReadingsStep
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStepVal = GetReadingsStep(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Step.SetTo(paramsDotStepVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Step.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "step",
 			In:   "query",
 			Err:  err,
 		}

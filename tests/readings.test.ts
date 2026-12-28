@@ -2,6 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   minute,
+  fixedRange,
+  parseMinute,
+  localMinute,
+  loadHistory,
+  chartStep,
+  rangeFromUrl,
+  rangeUrl,
   missingRanges,
   series,
   reduceSeries,
@@ -15,6 +22,90 @@ const row = (m: number, v: number | null): Reading => ({
   soil: [v, null, null, null, null],
   temperature: 24.32,
   humidity: 30,
+});
+test("fixed and rolling periods survive reload, preserve demo and reject bad parameters", () => {
+  const url = new URL("https://example.org/sensors?extra=kept#demo");
+  for (const range of [
+    { minutes: 2, end: null },
+    { minutes: 90, end: null },
+    { minutes: 360, end: null },
+    { minutes: 43200, end: null },
+    { minutes: 634, end: Date.UTC(2024, 11, 5) },
+  ]) {
+    const link = rangeUrl(url, range);
+    assert.equal(link.hash, "#demo");
+    assert.equal(link.searchParams.get("extra"), "kept");
+    assert.deepEqual(rangeFromUrl(link), range);
+  }
+  for (const query of [
+    "from=25&to=0",
+    "from=now-0h&to=now",
+    "from=now-1m&to=now",
+    "from=0&to=999999999999999",
+    "from=x&to=y",
+  ])
+    assert.deepEqual(rangeFromUrl(new URL("?" + query, url)), {
+      minutes: 1440,
+      end: null,
+    });
+});
+test("calendar uses controller time, leap days, and inclusive endpoints", () => {
+  const at = Date.UTC(2024, 1, 29, 20, 59);
+  assert.equal(localMinute(at, 180), "2024-02-29T23:59");
+  assert.equal(parseMinute("2024-02-29T23:59", 180), at);
+  assert.equal(parseMinute(localMinute(at, -210), -210), at);
+  assert.ok(Number.isNaN(parseMinute("2025-02-29T00:00", 180)));
+  assert.deepEqual(fixedRange(at, parseMinute("2024-03-01T00:01", 180)), {
+    minutes: 3,
+    end: at + 2 * minute,
+  });
+});
+test("year history aligns pages, stops at first data, limits returned points", async () => {
+  const size = 365 * 1440 - 17,
+    right = 1000000 * minute;
+  const start = right - (size - 1) * minute;
+  const step = chartStep(size, null);
+  const calls: number[] = [];
+  const data = await loadHistory(
+    size,
+    null,
+    async (n, until) => {
+      const last = until ?? right;
+      assert(n <= 44640);
+      const from = last - (n - 1) * minute;
+      assert.equal((from - start) % (step * 1000), 0);
+      if (calls.length) assert.equal(last + minute, calls.at(-1));
+      calls.push(from);
+      return { now: right, since: start, readings: [row(from / minute, 1)] };
+    },
+    step,
+  );
+  assert.equal(data.readings[0].at, start);
+  assert.equal(calls.length, 12);
+  assert.equal(step, 3600);
+  let requests = 0;
+  await loadHistory(
+    size,
+    right,
+    async () => {
+      requests++;
+      return { now: right, since: right - minute, readings: [] };
+    },
+    step,
+  );
+  assert.equal(requests, 1);
+});
+test("legacy minutes and ten-second samples retain their own coverage", () => {
+  const rows = [
+    row(0, 100),
+    ...[60, 70, 90].map((sec) => ({
+      ...row(0, 0),
+      at: sec * 1000,
+      stepSeconds: 10,
+    })),
+  ];
+  const runs = reduceSeries(series(rows, (r) => r.soil[0]).points, 0, 90000);
+  assert.deepEqual(missingRanges(runs, 0, 90000, 10000), [[75000, 85000]]);
 });
 test("chart breaks on nulls and skipped minutes and retains 0 ADC", () => {
   const data = [row(1, 0), row(2, null), row(3, 100), row(4, 50), row(7, 4095)];
@@ -78,6 +169,19 @@ test("empty time stays on the scale before, within and after each sensor's readi
     ),
     [],
   );
+});
+test("an hourly average covers the final 59 minutes without a phantom gap", () => {
+  const hour = 60 * minute;
+  const runs = [
+    [
+      { at: 0, value: 1, width: hour },
+      { at: hour, value: 2, width: hour },
+    ],
+  ];
+  assert.deepEqual(missingRanges(runs, 0, 119 * minute, hour), []);
+  assert.deepEqual(missingRanges(runs, 0, 120 * minute, hour), [
+    [90 * minute, 120 * minute],
+  ]);
 });
 test("month view preserves the extrema and endpoints of a dense interval", () => {
   const points = [45, 20, 2, 80, 54, 35, 34].map((value, i) => ({

@@ -82,7 +82,8 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	var recordedAt int64
 	if reading, ok := packet.Reading.Get(); ok {
 		now := time.Now().UnixMilli()
-		if reading.At > now+60000 || reading.At < now-24*60*60000 {
+		step := reading.StepSeconds.Or(60)
+		if (step != 10 && step != 60) || reading.At%(int64(step)*1000) != 0 || reading.At > now+60000 || reading.At < now-24*60*60000 {
 			packet.Reading.Reset()
 		} else {
 			recordedAt = reading.At
@@ -106,10 +107,11 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	}
 	d.online.Store(true)
 	reply, err := json.Marshal(struct {
-		Command    json.RawMessage `json:"command"`
-		Sensors    bool            `json:"sensors"`
-		RecordedAt int64           `json:"recordedAt,omitempty"`
-	}{cmd, true, recordedAt})
+		Command       json.RawMessage `json:"command"`
+		Sensors       bool            `json:"sensors"`
+		SampleSeconds int             `json:"sampleSeconds"`
+		RecordedAt    int64           `json:"recordedAt,omitempty"`
+	}{cmd, true, 10, recordedAt})
 	return err == nil && ws.Write(ctx, websocket.MessageText, reply) == nil
 }
 

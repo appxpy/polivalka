@@ -997,6 +997,27 @@ func (s *GetReadingsOK) SetReadings(val []Reading) {
 
 func (*GetReadingsOK) getReadingsRes() {}
 
+type GetReadingsStep int
+
+const (
+	GetReadingsStep10   GetReadingsStep = 10
+	GetReadingsStep60   GetReadingsStep = 60
+	GetReadingsStep120  GetReadingsStep = 120
+	GetReadingsStep600  GetReadingsStep = 600
+	GetReadingsStep3600 GetReadingsStep = 3600
+)
+
+// AllValues returns all GetReadingsStep values.
+func (GetReadingsStep) AllValues() []GetReadingsStep {
+	return []GetReadingsStep{
+		GetReadingsStep10,
+		GetReadingsStep60,
+		GetReadingsStep120,
+		GetReadingsStep600,
+		GetReadingsStep3600,
+	}
+}
+
 type GetUptimeOK struct {
 	Now   int64        `json:"now"`
 	Since NilInt64     `json:"since"`
@@ -1570,6 +1591,52 @@ func (o OptDeviceDraft) Or(d DeviceDraft) DeviceDraft {
 	return d
 }
 
+// NewOptGetReadingsStep returns new OptGetReadingsStep with value set to v.
+func NewOptGetReadingsStep(v GetReadingsStep) OptGetReadingsStep {
+	return OptGetReadingsStep{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetReadingsStep is optional GetReadingsStep.
+type OptGetReadingsStep struct {
+	Value GetReadingsStep
+	Set   bool
+}
+
+// IsSet returns true if OptGetReadingsStep was set.
+func (o OptGetReadingsStep) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetReadingsStep) Reset() {
+	var v GetReadingsStep
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetReadingsStep) SetTo(v GetReadingsStep) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetReadingsStep) Get() (v GetReadingsStep, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetReadingsStep) Or(d GetReadingsStep) GetReadingsStep {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInt returns new OptInt with value set to v.
 func NewOptInt(v int) OptInt {
 	return OptInt{
@@ -1855,6 +1922,8 @@ type Pulse int
 // Ref: #/components/schemas/Reading
 type Reading struct {
 	At int64 `json:"at"`
+	// Шаг точки в секундах. Для старых плат по умолчанию 60.
+	StepSeconds OptInt `json:"stepSeconds"`
 	// Медианы 12-битных показаний АЦП для A–E. null означает
 	// отсутствие данных.
 	Soil []NilInt `json:"soil"`
@@ -1867,6 +1936,11 @@ type Reading struct {
 // GetAt returns the value of At.
 func (s *Reading) GetAt() int64 {
 	return s.At
+}
+
+// GetStepSeconds returns the value of StepSeconds.
+func (s *Reading) GetStepSeconds() OptInt {
+	return s.StepSeconds
 }
 
 // GetSoil returns the value of Soil.
@@ -1887,6 +1961,11 @@ func (s *Reading) GetHumidity() NilFloat64 {
 // SetAt sets the value of At.
 func (s *Reading) SetAt(val int64) {
 	s.At = val
+}
+
+// SetStepSeconds sets the value of StepSeconds.
+func (s *Reading) SetStepSeconds(val OptInt) {
+	s.StepSeconds = val
 }
 
 // SetSoil sets the value of Soil.
@@ -2637,7 +2716,9 @@ func (*SubmitCommandConflict) submitCommandRes() {}
 type SyncDeviceOK struct {
 	// Сервер поддерживает приём показаний.
 	Sensors OptBool `json:"sensors"`
-	// Подтверждение сохранённой минуты.
+	// Минимальный поддерживаемый шаг в секундах.
+	SampleSeconds OptInt `json:"sampleSeconds"`
+	// Подтверждение сохранённого замера.
 	RecordedAt OptInt64   `json:"recordedAt"`
 	Command    NilCommand `json:"command"`
 }
@@ -2645,6 +2726,11 @@ type SyncDeviceOK struct {
 // GetSensors returns the value of Sensors.
 func (s *SyncDeviceOK) GetSensors() OptBool {
 	return s.Sensors
+}
+
+// GetSampleSeconds returns the value of SampleSeconds.
+func (s *SyncDeviceOK) GetSampleSeconds() OptInt {
+	return s.SampleSeconds
 }
 
 // GetRecordedAt returns the value of RecordedAt.
@@ -2660,6 +2746,11 @@ func (s *SyncDeviceOK) GetCommand() NilCommand {
 // SetSensors sets the value of Sensors.
 func (s *SyncDeviceOK) SetSensors(val OptBool) {
 	s.Sensors = val
+}
+
+// SetSampleSeconds sets the value of SampleSeconds.
+func (s *SyncDeviceOK) SetSampleSeconds(val OptInt) {
+	s.SampleSeconds = val
 }
 
 // SetRecordedAt sets the value of RecordedAt.

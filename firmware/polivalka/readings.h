@@ -4,12 +4,15 @@
 
 namespace watering {
 
-// A minute in UTC identifies one sample, including after reconnect and reboot.
+constexpr uint32_t sampleSeconds = 10;
+constexpr size_t queueCapacity = 6 * 3600 / sampleSeconds;
+
+// A UTC time slot identifies one sample, including after reconnect and reboot.
 struct Reading {
-  uint32_t minute = 0;
+  uint32_t slot = 0;
   int16_t soil[5] = {-1, -1, -1, -1, -1};
   int16_t temperature = 0, humidity = -1;  // hundredths. Negative humidity means no valid frame.
-  int64_t at() const { return int64_t(minute) * 60000; }
+  int64_t at() const { return int64_t(slot) * sampleSeconds * 1000; }
 };
 
 inline bool validWord(const uint8_t* p) {
@@ -30,7 +33,7 @@ inline bool decodeAir(const uint8_t* p, Reading& out) {
   return true;
 }
 
-// Caller serializes access. Only discard a delivered minute on an exact server ACK.
+// Caller serializes access. Only discard a delivered slot on an exact server ACK.
 // When the device is offline longer than the buffer covers, retain the newest samples.
 template <size_t N> class ReadingBuffer {
   Reading rows[N];
