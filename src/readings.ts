@@ -15,6 +15,39 @@ export const minute = 60000;
 export const floorMinute = (ms: number) => Math.floor(ms / minute) * minute;
 export type SensorRange = { minutes: number; end: number | null };
 
+export function rangeFromUrl(url: URL, now = Date.now()): SensorRange {
+  const from = url.searchParams.get("from") ?? "";
+  const to = url.searchParams.get("to") ?? "";
+  const rolling = /^now-(\d+)([mhd])$/.exec(from);
+  if (rolling && to === "now") {
+    const n =
+      Number(rolling[1]) *
+      (rolling[2] === "d" ? 1440 : rolling[2] === "h" ? 60 : 1);
+    if (n >= 2 && (n - 1) * minute <= now) return { minutes: n, end: null };
+  } else if (/^\d+$/.test(from) && /^\d+$/.test(to)) {
+    const start = floorMinute(Number(from)),
+      end = floorMinute(Number(to));
+    if (end <= now && start < end) return fixedRange(start, end);
+  }
+  return { minutes: 1440, end: null };
+}
+
+export function rangeUrl(url: URL, { minutes, end }: SensorRange) {
+  const next = new URL(url);
+  const duration =
+    minutes % 1440 === 0
+      ? minutes / 1440 + "d"
+      : minutes % 60 === 0
+        ? minutes / 60 + "h"
+        : minutes + "m";
+  next.searchParams.set(
+    "from",
+    end === null ? "now-" + duration : String(end - (minutes - 1) * minute),
+  );
+  next.searchParams.set("to", end === null ? "now" : String(end));
+  return next;
+}
+
 // Date and time fields represent the controller's UTC offset, independent of the browser.
 export function localMinute(at: number, offset: number) {
   return new Date(at + offset * minute).toISOString().slice(0, 16);
@@ -175,7 +208,10 @@ export function missingRanges(
     const to = run[0].at - step / 2;
     if (to > from) gaps.push([from, to]);
     const last = run[run.length - 1];
-    from = last.at + (last.width ?? step) - step / 2;
+    const next = last.at + (last.width ?? step);
+    // The final bin can start before the right edge (e.g. hourly means).
+    // It covers the remaining minutes until another bin is actually due.
+    from = next > start + span ? start + span : next - step / 2;
   }
   if (from < start + span) gaps.push([from, start + span]);
   return gaps;

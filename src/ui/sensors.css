@@ -104,6 +104,25 @@
   flex: none;
   width: 360px;
 }
+.sn-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+.sn .sn-refresh {
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  width: 44px;
+  height: 44px;
+}
+.sn .sn-refresh:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.sn .sn-refresh[aria-busy="true"] {
+  color: var(--rust, #a4380e);
+  opacity: 1;
+}
 .sn-periods {
   gap: 2px;
   padding: 3px;

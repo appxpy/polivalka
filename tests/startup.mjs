@@ -51,11 +51,19 @@ try {
     await to.fill(yesterday + "T11:52");
     await apply.tap();
     assert.equal(await plot.getAttribute("aria-valuemax"), "32");
+    const archive = page.url();
+    await page.reload();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "32");
+    assert.equal(await page.url(), archive);
+    assert.match(await range.textContent(), /11:20–11:52/);
     await range.tap();
     await calendar.getByRole("button", { name: "За последние" }).tap();
     await calendar.getByLabel("Длительность").fill("45");
     await calendar.getByRole("button", { name: "Минуты" }).tap();
     await apply.tap();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "44");
+    assert.match(page.url(), /from=now-45m&to=now#demo$/);
+    await page.reload();
     assert.equal(await plot.getAttribute("aria-valuemax"), "44");
     await page.close();
   }
@@ -130,8 +138,13 @@ try {
         soil: [2300 + s, null, null, null, null],
       })),
     );
-    await page.getByRole("button", { name: "1 ч", exact: true }).tap();
-    assert.equal(await plot.getAttribute("aria-valuemax"), "357");
+    const refresh = page.getByRole("button", { name: "Обновить показания" });
+    const refetched = page.waitForResponse((resp) =>
+      resp.url().includes("readings?minutes=1440&step=10"),
+    );
+    await refresh.tap();
+    await refetched;
+    await page.locator('.sn-soil .sn-plot[aria-valuemax="8637"]').waitFor();
     await plot.press("End");
     assert.match(await plot.getAttribute("aria-valuetext"), /:30 · 2330/);
     await plot.press("ArrowLeft");

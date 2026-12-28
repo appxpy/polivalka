@@ -13,6 +13,7 @@ import {
   Download,
   Droplets,
   Layers3,
+  RefreshCw,
   Thermometer,
   Undo2,
   type LucideIcon,
@@ -25,6 +26,8 @@ import {
   minute,
   missingRanges,
   periods,
+  rangeFromUrl,
+  rangeUrl,
   reduceSeries,
   series,
   type Reading,
@@ -527,7 +530,9 @@ export function Sensors({
     value: id,
     label: name,
   }));
-  const [range, setRange] = useState<SensorRange>({ minutes: 1440, end: null });
+  const [range, setRange] = useState(() =>
+    rangeFromUrl(new URL(location.href)),
+  );
   const { minutes, end } = range;
   const [previous, setPrevious] = useState<SensorRange[]>([]);
   const [anchor, setAnchor] = useState<number | null>(null);
@@ -546,7 +551,7 @@ export function Sensors({
       document.removeEventListener("click", clearOutside, true);
     };
   }, []);
-  const { data, failed, retry } = useReadings(demo, minutes, end);
+  const { data, failed, refreshing, retry } = useReadings(demo, minutes, end);
   const skew = useMemo(() => (data ? data.now - Date.now() : 0), [data]);
   const last = data?.readings.at(-1);
   const right = end ?? floorMinute(data?.now ?? Date.now());
@@ -621,6 +626,11 @@ export function Sensors({
     setAnchor(null);
     setPrevious(history);
     setRange(next);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      rangeUrl(new URL(location.href), next),
+    );
   };
   const move = (target: number | null) => apply({ minutes, end: target });
   const stepLabel =
@@ -702,26 +712,52 @@ export function Sensors({
             <div className="sn-status">
               <i data-live={live} />
               {demo ? "Демо · " : ""}
-              {status}
-              {last && " " + latest}
+              {last && stepMs > minute && !failed
+                ? (historical ? "Архив · " : "") + "Средние за " + stepLabel
+                : status + (last ? " " + latest : "")}
             </div>
           </div>
         </div>
         <div className="sn-filters">
-          <div
-            className="sn-periods"
-            role="group"
-            aria-label="Период наблюдения"
-          >
-            {periods.map(([n, title]) => (
-              <button
-                key={n}
-                aria-pressed={!historical && minutes === n}
-                onClick={() => apply({ minutes: n, end: null })}
-              >
-                {title}
-              </button>
-            ))}
+          <div className="sn-toolbar">
+            <div
+              className="sn-periods"
+              role="group"
+              aria-label="Период наблюдения"
+            >
+              {periods.map(([n, title]) => (
+                <button
+                  key={n}
+                  aria-pressed={!historical && minutes === n}
+                  onClick={() => apply({ minutes: n, end: null })}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="sn-refresh"
+              aria-label="Обновить показания"
+              title="Обновить показания"
+              aria-busy={refreshing}
+              disabled={refreshing || (!data && !failed)}
+              onClick={(e) => {
+                if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+                  e.currentTarget
+                    .querySelector("svg")
+                    ?.animate(
+                      [
+                        { transform: "rotate(0deg)" },
+                        { transform: "rotate(360deg)" },
+                      ],
+                      { duration: 480, easing: "ease-out" },
+                    );
+                retry();
+              }}
+            >
+              <RefreshCw size={18} aria-hidden="true" />
+            </button>
           </div>
           <div className="sn-calendar">
             <button

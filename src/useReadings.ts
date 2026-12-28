@@ -54,7 +54,8 @@ export async function exportHistory(
       start,
       Math.floor((data.since ?? start) / minute) * minute,
     );
-    const recent = Math.floor(data.now / minute) * minute - 7 * 1440 * minute;
+    // Include an extra day at native resolution while compaction catches up.
+    const recent = Math.floor(data.now / minute) * minute - 8 * 1440 * minute;
     while (from <= right) {
       const older = from < recent;
       const last = Math.min(
@@ -85,6 +86,7 @@ export function useReadings(
   const key = [demo, minutes, end].join("/");
   const [snapshot, set] = useState<{ key: string; data: History }>();
   const [failed, fail] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let disposed = false,
@@ -137,6 +139,8 @@ export function useReadings(
       } catch {
         if (disposed || controller.signal.aborted) return;
         fail(true);
+      } finally {
+        if (!disposed && !controller.signal.aborted) setRefreshing(false);
       }
       timer = window.setTimeout(load, next);
     }
@@ -157,6 +161,10 @@ export function useReadings(
   return {
     data: snapshot?.key === key ? snapshot.data : null,
     failed,
-    retry: () => retry((a) => a + 1),
+    refreshing,
+    retry: () => {
+      setRefreshing(true);
+      retry((a) => a + 1);
+    },
   };
 }
