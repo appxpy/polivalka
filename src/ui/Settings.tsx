@@ -35,7 +35,7 @@ export function Settings({
             <>
               <p>
                 {plant.name} · канал {letter(id)}
-                {!plant.available ? " · полив недоступен" : ""}
+                {!plant.available ? " · только датчик" : ""}
               </p>
               <div className="pv-row">
                 <button
@@ -56,7 +56,7 @@ export function Settings({
           )}
           <AddPlant controller={controller} />
         </article>
-        {plant && (
+        {plant?.available && (
           <article>
             <h2>
               <SlidersHorizontal size={21} aria-hidden="true" />
@@ -102,7 +102,7 @@ export function Settings({
               : "Расход ещё не измерен"}
           </p>
           <small>Коэффициент общий для всех каналов</small>
-          <Measure controller={controller} />
+          {plant?.available && <Measure controller={controller} />}
         </article>
         <article>
           <h2>

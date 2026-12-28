@@ -18,11 +18,13 @@ import (
 const heartbeatTimeout = 6 * time.Second
 
 type device struct {
-	token  string
-	store  watering.Store
-	mu     sync.Mutex
-	active *websocket.Conn
-	online atomic.Bool
+	token    string
+	store    watering.Store
+	mu       sync.Mutex
+	active   *websocket.Conn
+	online   atomic.Bool
+	pings    pingWindow
+	previous int64
 }
 
 func (d *device) replace(next *websocket.Conn) {
@@ -30,6 +32,7 @@ func (d *device) replace(next *websocket.Conn) {
 	old := d.active
 	d.online.Store(false)
 	d.active = next
+	d.previous = 0
 	d.mu.Unlock()
 	if old != nil {
 		old.CloseNow()
@@ -73,6 +76,7 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	if err != nil || kind != websocket.MessageText {
 		return false
 	}
+	received := time.Now().UnixMilli()
 	var packet api.SyncDeviceReq
 	if !utf8.Valid(body) || json.Unmarshal(body, &packet) != nil || packet.Validate() != nil || !validSnapshot(packet.Snapshot) {
 		slog.Warn("device packet rejected")
@@ -105,6 +109,12 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 		slog.Error("device exchange failed")
 		return false
 	}
+	// The ESP sends the previous round-trip time. The first packet on
+	// a new connection may still carry the last value from before an outage.
+	if ms, ok := packet.Snapshot.Device.PingMs.Get(); ok && d.previous != 0 {
+		d.pings.record(d.previous, ms)
+	}
+	d.previous = received
 	d.online.Store(true)
 	reply, err := json.Marshal(struct {
 		Command       json.RawMessage `json:"command"`

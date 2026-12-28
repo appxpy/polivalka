@@ -17,7 +17,15 @@ try {
       json: {
         online,
         lastSeen: seen,
+        pingHistory: [
+          { at: seen - 61000, ms: 999 },
+          { at: seen - 9000, ms: 61 },
+          { at: seen - 8000, ms: 28 },
+          { at: seen - 2000, ms: 15 },
+          { at: seen - 1000, ms: 21 },
+        ],
         device: {
+          pingMs: 21,
           phase: "idle",
           activeChannel: null,
           mode: null,
@@ -46,6 +54,12 @@ try {
   await page.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
   const water = page.getByRole("button", { name: "Полить", exact: true });
   await water.waitFor();
+  const line = page.locator(".pv-spark path[stroke]");
+  assert.match(
+    await page.locator(".pv-spark").getAttribute("aria-label"),
+    /максимум 61 мс/,
+  );
+  assert.equal((await line.getAttribute("d")).split("M").length - 1, 2);
   for (const [ms, enabled, label] of [
     [40000, true, "Переподключение"],
     [59999, true, "Переподключение"],
@@ -61,6 +75,10 @@ try {
     );
     await page.locator(".pv-status").filter({ hasText: label }).waitFor();
     assert.equal(await water.isEnabled(), enabled);
+    if (ms === 60000) {
+      assert.equal(await line.getAttribute("d"), "");
+      assert.match(await page.locator(".pv-ping").textContent(), /Пинг —/);
+    }
     console.log(ms, label, enabled);
   }
 } finally {

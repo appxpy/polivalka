@@ -133,7 +133,7 @@ func (s Snapshot) Refusal(c Command) string {
 		return idle
 	}
 	if !s.Channels[i].Available {
-		return "Канал пока недоступен"
+		return "На этом канале отключён клапан"
 	}
 	switch c.Type {
 	case "tuneSave", "tuneCancel", "tunePreview":

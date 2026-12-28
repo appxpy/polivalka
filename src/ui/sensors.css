@@ -53,29 +53,89 @@
   letter-spacing: -0.04em;
   text-wrap: balance;
 }
-.sn-plant h1[data-long="true"] {
-  font-size: 2rem;
-}
-.pv .sn-plant .pv-dropdown {
-  background: none;
-  box-shadow: none;
-  border-radius: 6px;
-  padding: 0;
-  max-width: 100%;
-  white-space: normal;
-  text-align: start;
-  font-size: inherit;
-  font-weight: inherit;
-  line-height: inherit;
-  gap: 10px;
-}
-.pv .sn-plant .pv-dropdown svg {
-  width: 24px;
-  height: 24px;
+.sn-portraits {
+  display: flex;
+  align-items: flex-end;
   flex: none;
 }
-.pv .sn-plant .pv-dropdown:hover svg {
-  color: var(--orange);
+.sn-portraits:empty {
+  display: none;
+}
+.sn-photo + .sn-photo {
+  margin-left: -11px;
+}
+.sn-photo:nth-child(n + 4) {
+  display: none;
+}
+.sn-portraits:has(.sn-photo:nth-child(2)) .sn-photo:first-child {
+  height: 86px;
+}
+.sn-letter {
+  flex: none;
+  font: 500 0.8125rem/1 var(--mono);
+  color: var(--signal);
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 7px;
+  display: grid;
+  place-content: center;
+  background: color-mix(in srgb, var(--signal) 12%, transparent);
+}
+.sn-label,
+.sn-summary th,
+.sn-log th {
+  overflow-wrap: anywhere;
+}
+.sn-soil[data-channel="1"] {
+  --signal: #137888;
+}
+[data-theme="dark"] .sn-soil[data-channel="1"] {
+  --signal: #62c6d6;
+}
+.sn-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sn-log :is(td, th) {
+  padding-inline: 6px;
+}
+.sn-log th:not(:first-child) {
+  min-width: 4.5rem;
+}
+.sn-log :is(td, th):nth-last-child(-n + 2) {
+  min-width: 3.25rem;
+  white-space: nowrap;
+}
+.sn-log th:first-child,
+.sn-log td:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  white-space: nowrap;
+  padding-left: 0;
+  padding-right: 12px;
+}
+.sn-preview-chart {
+  height: clamp(80px, 10vw, 160px);
+  margin: 20px 0 12px;
+  display: grid;
+  place-items: center;
+  color: var(--signal);
+  background: linear-gradient(
+    transparent calc(50% - 0.5px),
+    var(--line) 50%,
+    transparent calc(50% + 0.5px)
+  );
+  border-bottom: 1px solid var(--line);
+}
+.sn-preview-chart > span {
+  background: var(--paper);
+  color: var(--mute);
+  padding: 4px 8px;
+}
+.sn-preview .sn-value {
+  font-size: clamp(22px, 2.2vw, 32px);
+  margin: 0;
 }
 .sn-status {
   gap: 9px;
@@ -192,6 +252,9 @@
 }
 .sn-tracks {
   padding-bottom: 24px;
+}
+.sn-tracks.sn-multi .sn-info small {
+  display: none;
 }
 .sn-track {
   display: grid;
@@ -513,8 +576,8 @@
     font-size: 2.25rem;
   }
   .sn-photo {
-    width: 72px;
-    height: 84px;
+    width: 44px;
+    height: 66px;
   }
   .sn-filters {
     width: 335px;
@@ -547,16 +610,16 @@
   .sn-plant h1 {
     font-size: 2rem;
   }
-  .sn-plant h1[data-long="true"] {
-    font-size: 1.5rem;
-  }
   .sn-photo {
-    width: 56px;
-    height: 66px;
+    width: 40px;
+    height: 54px;
   }
   .sn-status {
     margin-top: 2px;
     font-size: 0.8125rem;
+  }
+  .sn-portraits:has(.sn-photo:nth-child(2)) .sn-photo:first-child {
+    height: 62px;
   }
   .sn-filters {
     width: 100%;
@@ -591,7 +654,26 @@
   .sn-info small {
     grid-column: 1;
     font-size: 0.75rem;
-    margin: 0 0 0 26px;
+    margin: 0 0 0 32px;
+  }
+  .sn-tracks.sn-multi .sn-track {
+    padding-block: 10px 12px;
+  }
+  .sn-tracks.sn-multi .sn-frame {
+    margin-top: 12px;
+  }
+  .sn-tracks.sn-multi :is(.sn-plot, .sn-missing) {
+    height: clamp(
+      50px,
+      calc((100svh - 622px - var(--pv-bottom) - var(--pv-top)) / 4),
+      86px
+    );
+  }
+  .sn-tracks.sn-multi .sn-track:last-child {
+    padding-bottom: 32px;
+  }
+  .sn-preview .sn-value {
+    font-size: 1.375rem;
   }
   .sn-label {
     font-size: 0.875rem;
@@ -684,7 +766,7 @@
   }
 }
 
-/* Keep all three tracks above Safari's dock when the browser chrome is visible. */
+/* Leave room for Safari's dock on short screens. */
 @media (max-width: 760px) and (max-height: 825px) and (orientation: portrait) {
   .sn-head {
     padding-top: 8px;
@@ -873,5 +955,66 @@
   .sn .sn-calendar > .sn-range {
     font-size: 0.65rem;
     gap: 3px;
+  }
+}
+
+/* On short phones use the horizontal space to keep the time axis visible. */
+@media (max-width: 760px) and (max-height: 820px) {
+  .sn-tracks.sn-multi {
+    --tracks: 4;
+    --column: clamp(96px, 29vw, 142px);
+    --gutter: 36px;
+  }
+  .sn-tracks:has(.sn-track:nth-child(5)) {
+    --tracks: 5;
+  }
+  .sn-tracks.sn-multi .sn-track {
+    display: grid;
+    padding-block: 8px;
+    gap: 0;
+  }
+  .sn-tracks.sn-multi .sn-info {
+    display: block;
+  }
+  .sn-tracks.sn-multi .sn-frame {
+    margin-top: 0;
+  }
+  .sn-tracks.sn-multi .sn-label {
+    font-size: 0.75rem;
+    gap: 4px;
+    color: var(--mute);
+    line-height: 1.2;
+  }
+  .sn-tracks.sn-multi .sn-label svg,
+  .sn-tracks.sn-multi .sn-kind {
+    display: none;
+  }
+  .sn-letter {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+  .sn-tracks.sn-multi :is(.sn-plot, .sn-missing) {
+    height: clamp(
+      44px,
+      calc(
+        (100svh - 348px - var(--pv-bottom) - var(--pv-top)) / var(--tracks) -
+          17px
+      ),
+      92px
+    );
+  }
+  .sn-tracks.sn-multi .sn-value {
+    font-size: 1.25rem;
+    margin-top: 3px;
+  }
+  .sn-tracks.sn-multi .sn-value span {
+    font-size: 0.75rem;
+  }
+  .sn-tracks.sn-multi
+    .sn-ticks
+    span:not(:first-child, :last-child, :nth-child(5):nth-last-child(5)) {
+    display: none;
   }
 }

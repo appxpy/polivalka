@@ -27,8 +27,8 @@ try {
     const markers = page.locator(".sn-dot, .sn-cross, .sn-tag");
     assert.equal(await markers.count(), 0);
     await plot.tap();
-    assert.equal(await page.locator(".sn-dot").count(), 3);
-    assert.equal(await page.locator(".sn-cross").count(), 3);
+    assert.equal(await page.locator(".sn-dot").count(), 5);
+    assert.equal(await page.locator(".sn-cross").count(), 5);
     assert.equal(await page.locator(".sn-tag").count(), 1);
     await page.locator(".sn-plant .sn-status").tap();
     assert.equal(await markers.count(), 0);
@@ -155,6 +155,67 @@ try {
     assert.match(await plot.getAttribute("aria-valuetext"), /Нет данных/);
     await plot.press("ArrowRight");
     assert.match(await plot.getAttribute("aria-valuetext"), /:00 · 2200/);
+    await page.close();
+  }
+  // The valve interlock must not hide a configured probe or change link status.
+  {
+    const page = await browser.newPage(devices["iPhone 15 Pro"]);
+    page.setDefaultTimeout(6000);
+    const now = Math.floor(Date.now() / 10000) * 10000;
+    const state = initial();
+    state.channels = [
+      { id: 1, name: "Бонсай", available: false, openUs: 1500, closedUs: 1920 },
+      { id: 0, name: "Фикус", available: true, openUs: 1500, closedUs: 1920 },
+      { id: 4, name: "Мята", available: false, openUs: 1500, closedUs: 1920 },
+    ];
+    const commands = [];
+    await page.route("**/api/**", (route) => {
+      if (route.request().method() !== "GET") {
+        commands.push(route.request().url());
+        return route.abort();
+      }
+      if (route.request().url().endsWith("/api/uptime")) {
+        return route.fulfill({ json: { now, since: now, gaps: [] } });
+      }
+      return route.fulfill({
+        json: route.request().url().includes("/api/state")
+          ? { ...state, online: true, lastSeen: Date.now() }
+          : {
+              now,
+              since: now,
+              step: 10,
+              readings: [
+                {
+                  at: now,
+                  stepSeconds: 10,
+                  soil: [2013, 1874, null, null, 1650],
+                  temperature: 22,
+                  humidity: 41,
+                },
+              ],
+            },
+      });
+    });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await page.goto(process.env.BASE_URL || "http://127.0.0.1:4173");
+    await button("B · Бонсай").tap();
+    await page.locator(".pv-status").filter({ hasText: "На связи" }).waitFor();
+    await page.locator(".sn-preview").filter({ hasText: "1874" }).waitFor();
+    assert.equal(await button("Полить").count(), 0);
+    await button("Все датчики").tap();
+    await page.locator(".sn-soil .sn-value").first().waitFor();
+    assert.deepEqual(
+      await page.locator(".sn-soil .sn-value").allTextContents(),
+      ["2013АЦП", "1874АЦП", "1650АЦП"],
+    );
+    await button("Расписание").tap();
+    assert.equal(await button("Добавить полив").count(), 0);
+    await button("Настройки").tap();
+    assert.equal(await button("Настроить положения").count(), 0);
+    await button("Обзор").tap();
+    await button("A · Фикус").tap();
+    assert.equal(await button("Полить").isEnabled(), true);
+    assert.deepEqual(commands, []);
     await page.close();
   }
   for (const mode of ["saved", "retry", "expired"]) {

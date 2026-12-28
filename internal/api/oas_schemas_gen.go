@@ -16,7 +16,8 @@ func (s *ErrorStatusCode) Error() string {
 type Channel struct {
 	ID   ChannelId `json:"id"`
 	Name string    `json:"name"`
-	// Канал разрешён и настроен в прошивке.
+	// Полив разрешён в прошивке. Измерения грунта от этого
+	// флага не зависят.
 	Available bool `json:"available"`
 	OpenUs    int  `json:"openUs"`
 	// Ноль у ненастроенного привода.
@@ -1916,6 +1917,34 @@ func (s *Owner) SetRoles(val []string) {
 	s.Roles = val
 }
 
+// Ref: #/components/schemas/PingSample
+type PingSample struct {
+	// Время обмена на сервере в миллисекундах Unix.
+	At int64 `json:"at"`
+	// Максимальная длительность обмена в этой секунде.
+	Ms int `json:"ms"`
+}
+
+// GetAt returns the value of At.
+func (s *PingSample) GetAt() int64 {
+	return s.At
+}
+
+// GetMs returns the value of Ms.
+func (s *PingSample) GetMs() int {
+	return s.Ms
+}
+
+// SetAt sets the value of At.
+func (s *PingSample) SetAt(val int64) {
+	s.At = val
+}
+
+// SetMs sets the value of Ms.
+func (s *PingSample) SetMs(val int) {
+	s.Ms = val
+}
+
 // Ref: #/components/schemas/PlantRemoveCommand
 type PlantRemoveCommand struct {
 	ID      ID                     `json:"id"`
@@ -2580,9 +2609,12 @@ type State struct {
 	// С последнего снимка прошло не более 10 секунд.
 	Online bool `json:"online"`
 	// Время получения снимка или null до первой связи.
-	LastSeen NilInt64   `json:"lastSeen"`
-	Pending  NilCommand `json:"pending"`
-	Result   NilResult  `json:"result"`
+	LastSeen NilInt64 `json:"lastSeen"`
+	// Пики времени обмена ESP32 за последние 60 секунд.
+	// Пропуски означают отсутствие данных.
+	PingHistory []PingSample `json:"pingHistory"`
+	Pending     NilCommand   `json:"pending"`
+	Result      NilResult    `json:"result"`
 }
 
 // GetDevice returns the value of Device.
@@ -2613,6 +2645,11 @@ func (s *State) GetOnline() bool {
 // GetLastSeen returns the value of LastSeen.
 func (s *State) GetLastSeen() NilInt64 {
 	return s.LastSeen
+}
+
+// GetPingHistory returns the value of PingHistory.
+func (s *State) GetPingHistory() []PingSample {
+	return s.PingHistory
 }
 
 // GetPending returns the value of Pending.
@@ -2653,6 +2690,11 @@ func (s *State) SetOnline(val bool) {
 // SetLastSeen sets the value of LastSeen.
 func (s *State) SetLastSeen(val NilInt64) {
 	s.LastSeen = val
+}
+
+// SetPingHistory sets the value of PingHistory.
+func (s *State) SetPingHistory(val []PingSample) {
+	s.PingHistory = val
 }
 
 // SetPending sets the value of Pending.

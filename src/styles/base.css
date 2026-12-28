@@ -251,12 +251,12 @@ body:has(.pv) {
   mix-blend-mode: multiply;
   mask-image: linear-gradient(to right, black 77%, transparent 96%);
 }
-.pv-art > img[data-plant="ficus"] {
+.pv-art > img:is([data-plant="ficus"], [data-plant="bonsai"]) {
   mix-blend-mode: normal;
   mask-image: none;
   left: -1%;
 }
-.pv-art:has(> img[data-plant="ficus"])::before {
+.pv-art:has(> img:is([data-plant="ficus"], [data-plant="bonsai"]))::before {
   content: "";
   position: absolute;
   inset: 93% 23% -4% 29%;

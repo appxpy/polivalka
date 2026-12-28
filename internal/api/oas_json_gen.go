@@ -2781,6 +2781,119 @@ func (s *OptResult) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *PingSample) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PingSample) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		e.Int64(s.At)
+	}
+	{
+		e.FieldStart("ms")
+		e.Int(s.Ms)
+	}
+}
+
+var jsonFieldsNameOfPingSample = [2]string{
+	0: "at",
+	1: "ms",
+}
+
+// Decode decodes PingSample from json.
+func (s *PingSample) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PingSample to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int64()
+				s.At = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "ms":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Ms = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ms\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PingSample")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPingSample) {
+					name = jsonFieldsNameOfPingSample[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PingSample) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PingSample) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *PlantRemoveCommand) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -4499,6 +4612,14 @@ func (s *State) encodeFields(e *jx.Encoder) {
 		s.LastSeen.Encode(e)
 	}
 	{
+		e.FieldStart("pingHistory")
+		e.ArrStart()
+		for _, elem := range s.PingHistory {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
 		e.FieldStart("pending")
 		s.Pending.Encode(e)
 	}
@@ -4508,15 +4629,16 @@ func (s *State) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfState = [8]string{
+var jsonFieldsNameOfState = [9]string{
 	0: "device",
 	1: "channels",
 	2: "rules",
 	3: "history",
 	4: "online",
 	5: "lastSeen",
-	6: "pending",
-	7: "result",
+	6: "pingHistory",
+	7: "pending",
+	8: "result",
 }
 
 // Decode decodes State from json.
@@ -4524,7 +4646,7 @@ func (s *State) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode State to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -4614,8 +4736,26 @@ func (s *State) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"lastSeen\"")
 			}
-		case "pending":
+		case "pingHistory":
 			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.PingHistory = make([]PingSample, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PingSample
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.PingHistory = append(s.PingHistory, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pingHistory\"")
+			}
+		case "pending":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				if err := s.Pending.Decode(d); err != nil {
 					return err
@@ -4625,7 +4765,7 @@ func (s *State) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pending\"")
 			}
 		case "result":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				if err := s.Result.Decode(d); err != nil {
 					return err
@@ -4643,8 +4783,9 @@ func (s *State) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

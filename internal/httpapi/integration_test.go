@@ -182,7 +182,21 @@ func TestPanelAndDevice(t *testing.T) {
 			t.Fatalf("expected %q received %s", want, raw)
 		}
 	}
-	sync(snapshot, "", "")
+	withPing := func(ms int) string {
+		return strings.Replace(snapshot, `"device":{`, fmt.Sprintf(`"device":{"pingMs":%d,`, ms), 1)
+	}
+	sync(withPing(999), "", "")
+	sync(withPing(21), "", "")
+	pingState, _ := call("web/api/state", token, "", "", 200)
+	var probe struct {
+		PingHistory []struct {
+			At int64
+			Ms int
+		}
+	}
+	if err := json.Unmarshal([]byte(pingState), &probe); err != nil || len(probe.PingHistory) != 1 || probe.PingHistory[0].Ms != 21 || probe.PingHistory[0].At <= 0 {
+		t.Fatal("expected only the confirmed exchange on this connection", pingState, err)
+	}
 	installing := strings.Replace(snapshot, `"device":{`, `"device":{"firmwareVersion":"1.0.0","otaTarget":"1.0.1",`, 1)
 	sync(installing, "", "")
 	otaState, _ := call("web/api/state", token, "", "", 200)

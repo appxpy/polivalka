@@ -335,22 +335,27 @@
     top: -5px;
   }
   .room-hud .pv-status {
-    flex-wrap: nowrap;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 7px;
+  }
+  .room-hud .pv-status .pv-ping {
+    grid-column: 1 / -1;
+    padding-left: 0;
+    border: none;
+  }
+  .room-hud .pv-spark {
+    width: 84px;
   }
   .room-hud .pv-beat {
     margin-top: 14px;
-  }
-  .room-hud .pv-ping {
-    padding-left: 6px;
   }
   .pv .hotspot:nth-of-type(n + 5) {
     max-width: 15.4vw;
   }
 }
 @media (max-width: 365px) {
-  .room-stats svg,
-  .room-hud .pv-ping svg {
+  .room-stats svg {
     display: none;
   }
   .pv .hotspot small {

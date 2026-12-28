@@ -259,12 +259,24 @@ components:
       allOf:
         - {$ref: '#/components/schemas/Snapshot'}
         - type: object
-          required: [online, lastSeen, pending, result]
+          required: [online, lastSeen, pingHistory, pending, result]
           properties:
             online: {type: boolean, description: С последнего снимка прошло не более 10 секунд.}
             lastSeen: {type: integer, nullable: true, format: int64, description: Время получения снимка или null до первой связи.}
+            pingHistory:
+              type: array
+              description: Пики времени обмена ESP32 за последние 60 секунд. Пропуски означают отсутствие данных.
+              maxItems: 61
+              items: {$ref: '#/components/schemas/PingSample'}
             pending: {$ref: '#/components/schemas/NullableCommand'}
             result: {nullable: true, allOf: [{$ref: '#/components/schemas/Result'}]}
+    PingSample:
+      type: object
+      additionalProperties: false
+      required: [at, ms]
+      properties:
+        at: {type: integer, format: int64, description: Время обмена на сервере в миллисекундах Unix.}
+        ms: {type: integer, minimum: 0, description: Максимальная длительность обмена в этой секунде.}
     Snapshot:
       type: object
       required: [device, channels, rules, history]
@@ -338,7 +350,7 @@ components:
       properties:
         id: {$ref: '#/components/schemas/ChannelId'}
         name: {type: string}
-        available: {type: boolean, description: Канал разрешён и настроен в прошивке.}
+        available: {type: boolean, description: Полив разрешён в прошивке. Измерения грунта от этого флага не зависят.}
         openUs: {type: integer, minimum: 0, maximum: 2000}
         closedUs: {type: integer, minimum: 0, maximum: 2000, description: Ноль у ненастроенного привода.}
     Rule:

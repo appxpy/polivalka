@@ -24,12 +24,10 @@ export function Schedule({ controller }: { controller: Controller }) {
         <span className="pv-mono">
           {zone(d.utcOffset)} · Правил {s.rules.length} из 16
         </span>
-        {maxMl ? (
+        {!plant.available ? null : maxMl ? (
           <button
             className="pv-dark"
-            disabled={
-              blocked || busy || !plant.available || s.rules.length >= 16
-            }
+            disabled={blocked || busy || s.rules.length >= 16}
             onClick={() => show("ruleSet")}
           >
             <Plus size={18} />
@@ -47,7 +45,7 @@ export function Schedule({ controller }: { controller: Controller }) {
               {d.paused
                 ? "На паузе"
                 : !plant.available
-                  ? "Полив недоступен"
+                  ? "Клапан отключён"
                   : !d.clock
                     ? "Ожидание времени"
                     : d.empty
@@ -78,12 +76,21 @@ export function Schedule({ controller }: { controller: Controller }) {
       {!d.clock && (
         <p>Часы не синхронизированы. Расписание ждёт точного времени.</p>
       )}
-      {!plant.available && <p>Полив недоступен.</p>}
-      {!maxMl && <p>Для расписания сначала измерь расход.</p>}
-      {!rules.length && <p>У этого растения пока нет поливов по расписанию.</p>}
+      {!plant.available && (
+        <p>Только датчик грунта. Для полива нужен клапан.</p>
+      )}
+      {plant.available && !maxMl && (
+        <p>Для расписания сначала измерь расход.</p>
+      )}
+      {plant.available && !rules.length && (
+        <p>У этого растения пока нет поливов по расписанию.</p>
+      )}
       {rules.map((r) => (
         <div className="pv-rule" key={r.id}>
-          <button disabled={busy || blocked} onClick={() => show("ruleSet", r)}>
+          <button
+            disabled={busy || blocked || !plant.available}
+            onClick={() => show("ruleSet", r)}
+          >
             <strong>{clock(r.minute)}</strong>
             <span>
               {r.days === 127
@@ -96,7 +103,7 @@ export function Schedule({ controller }: { controller: Controller }) {
             role="switch"
             aria-label={"Полив " + clock(r.minute)}
             aria-checked={r.enabled}
-            disabled={busy || blocked}
+            disabled={busy || blocked || !plant.available}
             onClick={() =>
               issue("ruleSet", {
                 payload: {
