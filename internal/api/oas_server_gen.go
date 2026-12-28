@@ -10,8 +10,8 @@ import (
 type Handler interface {
 	// GetReadings implements getReadings operation.
 	//
-	// Окно включает последнюю минуту. Время UTC. Пропущенные
-	// минуты не заполняются.
+	// Окно включает последнюю минуту. Время UTC. Пропуски не
+	// заполняются.
 	//
 	// GET /api/readings
 	GetReadings(ctx context.Context, params GetReadingsParams) (GetReadingsRes, error)

@@ -2,14 +2,28 @@ package httpapi
 
 import (
 	"context"
-	"github.com/appxpy/polivalka/internal/api"
 	"time"
+
+	"github.com/appxpy/polivalka/internal/api"
 )
 
+// Leave connections available for WSS, commands and state even during exports.
+var historySlots = make(chan struct{}, 2)
+
 func (h handler) GetReadings(ctx context.Context, p api.GetReadingsParams) (api.GetReadingsRes, error) {
+	select {
+	case historySlots <- struct{}{}:
+		defer func() { <-historySlots }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	now := time.Now().UnixMilli()
 	end := min(now, p.End.Or(now)) / 60000 * 60000
-	history, err := h.service.Store.Readings(ctx, end-int64(p.Minutes-1)*60000, end)
+	step := int(p.Step.Or(api.GetReadingsStep60))
+	if p.Minutes > 1440 {
+		step = max(step, 60)
+	}
+	history, err := h.service.Store.Readings(ctx, end-int64(p.Minutes-1)*60000, min(end+60000, now+1), step)
 	if err != nil {
 		return nil, err
 	}
@@ -17,10 +31,12 @@ func (h handler) GetReadings(ctx context.Context, p api.GetReadingsParams) (api.
 	for i, r := range history.Readings {
 		v := &out.Readings[i]
 		v.At = r.At
+		v.StepSeconds.SetTo(r.StepSeconds)
 		v.Soil = make([]api.NilInt, len(r.Soil))
 		for j, x := range r.Soil {
-			v.Soil[j].Null = x == nil
-			if x != nil {
+			if x == nil {
+				v.Soil[j].Null = true
+			} else {
 				v.Soil[j].Value = int(*x)
 			}
 		}

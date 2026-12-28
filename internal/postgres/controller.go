@@ -102,10 +102,10 @@ func (c Controller) Exchange(ctx context.Context, packet json.RawMessage) (comma
 			WITH incoming AS (
 				SELECT $1::jsonb->'snapshot' AS snap, $1::jsonb->'result' AS ack
 			), sampled AS (
-				INSERT INTO sensor_readings(at,soil,temperature,humidity)
-				SELECT r.at,r.soil,r.temperature,r.humidity
+				INSERT INTO sensor_readings(at,soil,temperature,humidity,step_s)
+				SELECT r.at,r.soil,r.temperature,r.humidity,COALESCE(r."stepSeconds",60)
 				FROM jsonb_to_record($1::jsonb->'reading')
-				  AS r(at bigint,soil smallint[],temperature double precision,humidity double precision)
+				  AS r(at bigint,soil smallint[],temperature double precision,humidity double precision,"stepSeconds" smallint)
 				WHERE r.at IS NOT NULL ON CONFLICT (at) DO NOTHING
 			), accepted AS (
 				UPDATE commands SET done=true FROM incoming

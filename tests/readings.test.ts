@@ -2,6 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   minute,
+  fixedRange,
+  parseMinute,
+  localMinute,
+  loadHistory,
+  chartStep,
   missingRanges,
   series,
   reduceSeries,
@@ -15,6 +20,64 @@ const row = (m: number, v: number | null): Reading => ({
   soil: [v, null, null, null, null],
   temperature: 24.32,
   humidity: 30,
+});
+test("calendar uses controller time, leap days, and inclusive endpoints", () => {
+  const at = Date.UTC(2024, 1, 29, 20, 59);
+  assert.equal(localMinute(at, 180), "2024-02-29T23:59");
+  assert.equal(parseMinute("2024-02-29T23:59", 180), at);
+  assert.equal(parseMinute(localMinute(at, -210), -210), at);
+  assert.ok(Number.isNaN(parseMinute("2025-02-29T00:00", 180)));
+  assert.deepEqual(fixedRange(at, parseMinute("2024-03-01T00:01", 180)), {
+    minutes: 3,
+    end: at + 2 * minute,
+  });
+});
+test("year history aligns pages, stops at first data, limits returned points", async () => {
+  const size = 365 * 1440 - 17,
+    right = 1000000 * minute;
+  const start = right - (size - 1) * minute;
+  const step = chartStep(size, null);
+  const calls: number[] = [];
+  const data = await loadHistory(
+    size,
+    null,
+    async (n, until) => {
+      const last = until ?? right;
+      assert(n <= 44640);
+      const from = last - (n - 1) * minute;
+      assert.equal((from - start) % (step * 1000), 0);
+      if (calls.length) assert.equal(last + minute, calls.at(-1));
+      calls.push(from);
+      return { now: right, since: start, readings: [row(from / minute, 1)] };
+    },
+    step,
+  );
+  assert.equal(data.readings[0].at, start);
+  assert.equal(calls.length, 12);
+  assert.equal(step, 3600);
+  let requests = 0;
+  await loadHistory(
+    size,
+    right,
+    async () => {
+      requests++;
+      return { now: right, since: right - minute, readings: [] };
+    },
+    step,
+  );
+  assert.equal(requests, 1);
+});
+test("legacy minutes and ten-second samples retain their own coverage", () => {
+  const rows = [
+    row(0, 100),
+    ...[60, 70, 90].map((sec) => ({
+      ...row(0, 0),
+      at: sec * 1000,
+      stepSeconds: 10,
+    })),
+  ];
+  const runs = reduceSeries(series(rows, (r) => r.soil[0]).points, 0, 90000);
+  assert.deepEqual(missingRanges(runs, 0, 90000, 10000), [[75000, 85000]]);
 });
 test("chart breaks on nulls and skipped minutes and retains 0 ADC", () => {
   const data = [row(1, 0), row(2, null), row(3, 100), row(4, 50), row(7, 4095)];

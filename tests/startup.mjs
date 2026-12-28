@@ -35,6 +35,28 @@ try {
     await plot.tap();
     await page.getByRole("button", { name: "К последним" }).tap();
     assert.equal(await markers.count(), 0);
+    const range = page.getByRole("button", { name: /Выбрать период/ });
+    const calendar = page.getByRole("dialog", { name: "Выбор периода" });
+    await range.tap();
+    const from = calendar.getByLabel("Начало"),
+      to = calendar.getByLabel("Конец");
+    const yesterday = new Date(Date.now() - 48 * 3600000)
+      .toISOString()
+      .slice(0, 10);
+    await from.fill(yesterday + "T11:20");
+    await to.fill(yesterday + "T10:20");
+    const apply = calendar.getByRole("button", { name: "Применить" });
+    await apply.tap();
+    await calendar.getByRole("alert").waitFor();
+    await to.fill(yesterday + "T11:52");
+    await apply.tap();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "32");
+    await range.tap();
+    await calendar.getByRole("button", { name: "За последние" }).tap();
+    await calendar.getByLabel("Длительность").fill("45");
+    await calendar.getByRole("button", { name: "Минуты" }).tap();
+    await apply.tap();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "44");
     await page.close();
   }
   {
@@ -67,7 +89,7 @@ try {
     await page.route("**/api/readings?*", (route) =>
       route.fulfill({
         json: {
-          now,
+          now: now + 30000,
           since: readings[0].at,
           readings,
         },
@@ -100,6 +122,26 @@ try {
       await page.locator(".sn-soil .sn-value").textContent(),
       "2200АЦП",
     );
+    readings.push(
+      ...[10, 20, 30].map((s) => ({
+        ...readings.at(-1),
+        at: now + s * 1000,
+        stepSeconds: 10,
+        soil: [2300 + s, null, null, null, null],
+      })),
+    );
+    await page.getByRole("button", { name: "1 ч", exact: true }).tap();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "357");
+    await plot.press("End");
+    assert.match(await plot.getAttribute("aria-valuetext"), /:30 · 2330/);
+    await plot.press("ArrowLeft");
+    assert.match(await plot.getAttribute("aria-valuetext"), /:20 · 2320/);
+    await plot.press("ArrowLeft");
+    await plot.press("ArrowLeft");
+    await plot.press("ArrowLeft");
+    assert.match(await plot.getAttribute("aria-valuetext"), /Нет данных/);
+    await plot.press("ArrowRight");
+    assert.match(await plot.getAttribute("aria-valuetext"), /:00 · 2200/);
     await page.close();
   }
   for (const mode of ["saved", "retry", "expired"]) {

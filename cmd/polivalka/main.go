@@ -77,6 +77,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 	defer routes.Close()
+	retentionCtx, stopRetention := context.WithCancel(ctx)
+	defer stopRetention()
+	go postgres.Controller{DB: db}.RunRetention(retentionCtx)
 
 	servers := []*http.Server{{Addr: ":8080", Handler: routes.Panel}, {Addr: ":8081", Handler: routes.Web}}
 	stopped := make(chan error, len(servers))

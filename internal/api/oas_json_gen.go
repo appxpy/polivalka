@@ -2889,6 +2889,12 @@ func (s *Reading) encodeFields(e *jx.Encoder) {
 		e.Int64(s.At)
 	}
 	{
+		if s.StepSeconds.Set {
+			e.FieldStart("stepSeconds")
+			s.StepSeconds.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("soil")
 		e.ArrStart()
 		for _, elem := range s.Soil {
@@ -2906,11 +2912,12 @@ func (s *Reading) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfReading = [4]string{
+var jsonFieldsNameOfReading = [5]string{
 	0: "at",
-	1: "soil",
-	2: "temperature",
-	3: "humidity",
+	1: "stepSeconds",
+	2: "soil",
+	3: "temperature",
+	4: "humidity",
 }
 
 // Decode decodes Reading from json.
@@ -2934,8 +2941,18 @@ func (s *Reading) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"at\"")
 			}
+		case "stepSeconds":
+			if err := func() error {
+				s.StepSeconds.Reset()
+				if err := s.StepSeconds.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"stepSeconds\"")
+			}
 		case "soil":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Soil = make([]NilInt, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -2953,7 +2970,7 @@ func (s *Reading) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"soil\"")
 			}
 		case "temperature":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Temperature.Decode(d); err != nil {
 					return err
@@ -2963,7 +2980,7 @@ func (s *Reading) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"temperature\"")
 			}
 		case "humidity":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Humidity.Decode(d); err != nil {
 					return err
@@ -2982,7 +2999,7 @@ func (s *Reading) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -4844,6 +4861,12 @@ func (s *SyncDeviceOK) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SampleSeconds.Set {
+			e.FieldStart("sampleSeconds")
+			s.SampleSeconds.Encode(e)
+		}
+	}
+	{
 		if s.RecordedAt.Set {
 			e.FieldStart("recordedAt")
 			s.RecordedAt.Encode(e)
@@ -4855,10 +4878,11 @@ func (s *SyncDeviceOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSyncDeviceOK = [3]string{
+var jsonFieldsNameOfSyncDeviceOK = [4]string{
 	0: "sensors",
-	1: "recordedAt",
-	2: "command",
+	1: "sampleSeconds",
+	2: "recordedAt",
+	3: "command",
 }
 
 // Decode decodes SyncDeviceOK from json.
@@ -4880,6 +4904,16 @@ func (s *SyncDeviceOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"sensors\"")
 			}
+		case "sampleSeconds":
+			if err := func() error {
+				s.SampleSeconds.Reset()
+				if err := s.SampleSeconds.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sampleSeconds\"")
+			}
 		case "recordedAt":
 			if err := func() error {
 				s.RecordedAt.Reset()
@@ -4891,7 +4925,7 @@ func (s *SyncDeviceOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"recordedAt\"")
 			}
 		case "command":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Command.Decode(d); err != nil {
 					return err
@@ -4910,7 +4944,7 @@ func (s *SyncDeviceOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000100,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

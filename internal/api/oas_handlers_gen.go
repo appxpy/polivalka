@@ -30,8 +30,8 @@ func recordError(string, error) {}
 
 // handleGetReadingsRequest handles getReadings operation.
 //
-// Окно включает последнюю минуту. Время UTC. Пропущенные
-// минуты не заполняются.
+// Окно включает последнюю минуту. Время UTC. Пропуски не
+// заполняются.
 //
 // GET /api/readings
 func (s *Server) handleGetReadingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -129,7 +129,7 @@ func (s *Server) handleGetReadingsRequest(args [0]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetReadingsOperation,
-			OperationSummary: "Минутные показания грунта и воздуха от старых к новым",
+			OperationSummary: "Показания грунта и воздуха от старых к новым",
 			OperationID:      "getReadings",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -142,6 +142,10 @@ func (s *Server) handleGetReadingsRequest(args [0]string, argsEscaped bool, w ht
 					Name: "end",
 					In:   "query",
 				}: params.End,
+				{
+					Name: "step",
+					In:   "query",
+				}: params.Step,
 			},
 			Raw: r,
 		}

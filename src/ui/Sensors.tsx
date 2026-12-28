@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type PointerEvent,
 } from "react";
@@ -13,22 +14,25 @@ import {
   Droplets,
   Layers3,
   Thermometer,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import type { Channel } from "../../shared/api";
 import { zone } from "../format";
 import {
+  fixedRange,
   floorMinute,
   minute,
   missingRanges,
   periods,
-  readingsCsv,
   reduceSeries,
   series,
   type Reading,
+  type SensorRange,
 } from "../readings";
-import { useReadings } from "../useReadings";
+import { exportHistory, useReadings } from "../useReadings";
 import { Dropdown } from "./Dropdown";
+import { SensorPeriod } from "./SensorPeriod";
 import "./sensors.css";
 
 const format = (n: number, digits = 1) => n.toFixed(digits).replace(".", ",");
@@ -37,23 +41,22 @@ function stamp(
   at: number,
   offset: number,
   part: "time" | "day" | "both" = "both",
+  seconds = false,
 ) {
   const iso = new Date(at + offset * minute).toISOString();
   const date = iso.slice(8, 10) + "." + iso.slice(5, 7);
-  const time = iso.slice(11, 16);
+  const time = iso.slice(11, seconds ? 19 : 16);
   return part === "time" ? time : part === "day" ? date : date + " · " + time;
 }
 
-function download(rows: Reading[], demo: boolean) {
+function download(blob: Blob, start: number, demo: boolean) {
   const a = document.createElement("a");
-  const url = URL.createObjectURL(
-    new Blob([readingsCsv(rows)], { type: "text/csv;charset=utf-8" }),
-  );
+  const url = URL.createObjectURL(blob);
   a.href = url;
   a.download =
     (demo ? "demo-" : "") +
     "polivalka-" +
-    new Date(rows[0].at).toISOString().slice(0, 16).replace(":", "-") +
+    new Date(start).toISOString().slice(0, 16).replace(":", "-") +
     ".csv";
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 10000);
@@ -103,6 +106,7 @@ function chartModel(
   rows: Reading[],
   start: number,
   span: number,
+  stepMs: number,
 ) {
   const { points, min, max, avg } = series(rows, track.read);
   const step = track.decimals ? 0.1 : 1;
@@ -116,7 +120,7 @@ function chartModel(
   const y = (v: number) => ((upper - v) / (upper - lower)) * 100;
   const x = (at: number) => ((at - start) / span) * 1000;
   const runs = reduceSeries(points, start, span);
-  const gaps = missingRanges(runs, start, span)
+  const gaps = missingRanges(runs, start, span, stepMs)
     .map(([from, to]) => {
       const left = x(from).toFixed(2);
       return "M" + left + " 0 H" + x(to).toFixed(2) + " V100 H" + left + " Z";
@@ -134,6 +138,7 @@ function chartModel(
   });
   return {
     track,
+    stepMs,
     min,
     max,
     avg,
@@ -188,6 +193,10 @@ function Plot({
   selected,
   active,
   bottom,
+  legacyUntil,
+  anchor,
+  setAnchor,
+  zoom,
 }: {
   model: ChartModel;
   start: number;
@@ -198,23 +207,35 @@ function Plot({
   selected: Reading | undefined;
   active: boolean;
   bottom: boolean;
+  legacyUntil: number;
+  anchor: number | null;
+  setAnchor: (at: number | null) => void;
+  zoom: (range: SensorRange) => void;
 }) {
-  const { track: t, total, upper, lower, min, max, y } = model;
+  const { track: t, total, upper, lower, min, max, y, stepMs } = model;
   const Icon = t.icon;
   const v = selected ? t.read(selected) : null;
   const at = cursor ?? selected?.at ?? start + span;
   const left = ((at - start) / span) * 100 + "%";
   const fmt = (n: number) =>
     format(n, t.decimals && max - min < 1 ? 2 : t.decimals);
-  const when = stamp(at, offset);
+  const when = stamp(at, offset, "both", stepMs < minute && at >= legacyUntil);
+  const slots = Math.floor(span / stepMs);
   const value = v == null ? "—" : fmt(v);
-  function inspect(e: PointerEvent<HTMLDivElement>) {
+  const drag = useRef<{ id: number; x: number; at: number } | null>(null);
+  function timeAt(e: PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect();
     const fraction = Math.max(
       0,
       Math.min(1, (e.clientX - box.left) / box.width),
     );
-    focus(start + minute * Math.round((fraction * span) / minute));
+    return (
+      start + stepMs * Math.min(slots, Math.round((fraction * span) / stepMs))
+    );
+  }
+  function cancelDrag() {
+    drag.current = null;
+    setAnchor(null);
   }
   return (
     <section className={"sn-track sn-" + t.key} aria-label={t.title}>
@@ -241,16 +262,43 @@ function Plot({
             role="slider"
             aria-label={"Время · " + t.title}
             aria-valuemin={0}
-            aria-valuemax={span / minute}
-            aria-valuenow={(at - start) / minute}
+            aria-valuemax={slots}
+            aria-valuenow={(at - start) / stepMs}
             aria-valuetext={
               when + " · " + (v == null ? "Нет данных" : value + " " + t.unit)
             }
             tabIndex={0}
             onPointerMove={(e) => {
-              if (e.pointerType !== "touch" || e.buttons) inspect(e);
+              if (e.pointerType === "touch" && !e.buttons) return;
+              const origin = drag.current;
+              if (
+                origin?.id === e.pointerId &&
+                Math.abs(e.clientX - origin.x) >= 6
+              )
+                setAnchor(origin.at);
+              focus(timeAt(e));
             }}
-            onPointerDown={inspect}
+            onPointerDown={(e) => {
+              if (e.button !== 0 || !e.isPrimary) return;
+              const at = timeAt(e);
+              focus(at);
+              if (e.pointerType === "mouse") {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = { id: e.pointerId, x: e.clientX, at };
+              }
+            }}
+            onPointerUp={(e) => {
+              const origin = drag.current;
+              if (origin?.id !== e.pointerId) return;
+              cancelDrag();
+              const at = timeAt(e);
+              if (Math.abs(e.clientX - origin.x) >= 6 && origin.at !== at) {
+                const from = floorMinute(Math.min(origin.at, at)),
+                  to = floorMinute(Math.max(origin.at, at));
+                if (to > from) zoom(fixedRange(from, to));
+              }
+            }}
+            onLostPointerCapture={cancelDrag}
             onPointerLeave={(e) => {
               if (
                 e.pointerType === "mouse" &&
@@ -260,9 +308,11 @@ function Plot({
             }}
             onKeyDown={(e) => {
               const step = e.shiftKey ? 60 : 1;
-              if (e.key === "Escape") focus(null);
-              else if (e.key === "Home") focus(start);
-              else if (e.key === "End") focus(start + span);
+              if (e.key === "Escape") {
+                cancelDrag();
+                focus(null);
+              } else if (e.key === "Home") focus(start);
+              else if (e.key === "End") focus(start + slots * stepMs);
               else if (
                 ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(
                   e.key,
@@ -270,10 +320,11 @@ function Plot({
               ) {
                 const dir =
                   e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 1;
+                const delta = at < legacyUntil ? minute : stepMs;
                 focus(
                   Math.max(
                     start,
-                    Math.min(start + span, at + dir * minute * step),
+                    Math.min(start + slots * stepMs, at + dir * delta * step),
                   ),
                 );
               } else return;
@@ -281,6 +332,15 @@ function Plot({
             }}
           >
             <Curve model={model} />
+            {anchor !== null && cursor !== null && (
+              <i
+                className="sn-brush"
+                style={{
+                  left: ((Math.min(anchor, cursor) - start) / span) * 100 + "%",
+                  width: (Math.abs(cursor - anchor) / span) * 100 + "%",
+                }}
+              />
+            )}
             {cursor !== null && <i className="sn-cross" style={{ left }} />}
             {cursor !== null && v != null && (
               <i className="sn-dot" style={{ left, top: y(v) + "%" }} />
@@ -288,7 +348,7 @@ function Plot({
             {cursor !== null && active && (
               <span
                 className="sn-tag"
-                style={{ left: "clamp(55px," + left + ",100% - 55px)" }}
+                style={{ left: "clamp(66px," + left + ",100% - 66px)" }}
               >
                 {when}
               </span>
@@ -319,15 +379,21 @@ function TimeAxis({
   span: number;
   offset: number;
 }) {
-  const intervals = 8;
+  const width = span % minute ? 10000 : minute;
+  const intervals = span / width >= 8 ? 8 : Math.min(4, span / width);
   return (
-    <div className="sn-ticks" aria-hidden="true">
+    <div className="sn-ticks" data-dense={intervals > 4} aria-hidden="true">
       {Array.from({ length: intervals + 1 }, (_, i) => {
-        const at = start + Math.round((i * span) / intervals / minute) * minute;
+        const at = start + Math.round((i * span) / intervals / width) * width;
         const date = stamp(at, offset, "day");
-        const time = stamp(at, offset, "time");
+        const time = stamp(
+          at,
+          offset,
+          "time",
+          span < 8 * minute && width < minute,
+        );
         return (
-          <span key={at} style={{ left: (i * 100) / intervals + "%" }}>
+          <span key={at} style={{ left: ((at - start) * 100) / span + "%" }}>
             {span >= 1440 * minute ? date : time}
             {span >= 1440 * minute && span < 8 * 1440 * minute && (
               <em>{time}</em>
@@ -348,7 +414,7 @@ function Summary({ model, total }: { model: ChartModel[]; total: number }) {
           <th>Мин.</th>
           <th>Сред.</th>
           <th>Макс.</th>
-          <th>Замеры</th>
+          <th>Точки</th>
         </tr>
       </thead>
       <tbody>
@@ -412,7 +478,7 @@ function Journal({
             .reverse()
             .map((r) => (
               <tr key={r.at}>
-                <td>{stamp(r.at, offset)}</td>
+                <td>{stamp(r.at, offset, "both", r.stepSeconds === 10)}</td>
                 <td>{r.soil[channel] ?? "—"}</td>
                 <td>{fmt(r.temperature)}</td>
                 <td>{fmt(r.humidity)}</td>
@@ -461,8 +527,10 @@ export function Sensors({
     value: id,
     label: name,
   }));
-  const [minutes, range] = useState(1440);
-  const [end, until] = useState<number | null>(null);
+  const [range, setRange] = useState<SensorRange>({ minutes: 1440, end: null });
+  const { minutes, end } = range;
+  const [previous, setPrevious] = useState<SensorRange[]>([]);
+  const [anchor, setAnchor] = useState<number | null>(null);
   const [cursor, focus] = useState<number | null>(null);
   const [active, setActive] = useState("");
   useEffect(() => {
@@ -479,33 +547,68 @@ export function Sensors({
     };
   }, []);
   const { data, failed, retry } = useReadings(demo, minutes, end);
+  const skew = useMemo(() => (data ? data.now - Date.now() : 0), [data]);
   const last = data?.readings.at(-1);
   const right = end ?? floorMinute(data?.now ?? Date.now());
-  const span = (minutes - 1) * minute;
-  const start = right - span;
+  const start = right - (minutes - 1) * minute;
+  const stepMs = (data?.step ?? 60) * 1000;
+  const edge =
+    stepMs < minute
+      ? Math.min(
+          right + minute - stepMs,
+          Math.floor((data?.now ?? right) / stepMs) * stepMs,
+        )
+      : right;
+  const span = edge - start;
+  const legacyUntil = useMemo(() => {
+    if (!data || stepMs >= minute || data.readings[0]?.stepSeconds === 10)
+      return start;
+    const first = data.readings.find((r) => r.stepSeconds === 10);
+    return first ? floorMinute(first.at) : start;
+  }, [data, stepMs, start]);
+  const total =
+    (legacyUntil - start) / minute +
+    Math.floor((edge - legacyUntil) / stepMs) +
+    1;
   const model = useMemo(
     () =>
       data &&
       tracks(channel, name).map((t) =>
-        chartModel(t, data.readings, start, span),
+        chartModel(t, data.readings, start, span, stepMs),
       ),
-    [channel, name, data, start, span],
+    [channel, name, data, start, span, stepMs],
   );
   const selectedTime =
-    cursor !== null && cursor >= start && cursor <= right ? cursor : null;
+    cursor !== null &&
+    cursor >= start &&
+    cursor <= edge &&
+    (cursor - start) % stepMs === 0
+      ? cursor < legacyUntil
+        ? floorMinute(cursor)
+        : cursor
+      : null;
   const selected =
     selectedTime === null
       ? last
       : data?.readings.find((r) => r.at === selectedTime);
   const historical = end !== null;
-  const fresh = !!(last && data && data.now - last.at < minute * 2);
+  const custom = !periods.some(([n]) => n === minutes);
+  const fresh = !!(last && data && data.now - last.at < stepMs * 2);
   const live = !failed && !historical && fresh;
   const showTime = (at: number) => stamp(at, offset);
-  const latest = last ? stamp(last.at, offset, live ? "time" : "both") : "";
+  const latest = last
+    ? stamp(last.at, offset, live ? "time" : "both", stepMs < minute)
+    : "";
+  const fullDay = (at: number) =>
+    stamp(at, offset, "day") +
+    "." +
+    new Date(at + offset * minute).getUTCFullYear();
   const windowLabel =
-    stamp(start, offset, "day") === stamp(right, offset, "day")
-      ? showTime(start) + "–" + stamp(right, offset, "time")
-      : showTime(start) + " – " + showTime(right);
+    span >= 180 * 1440 * minute
+      ? fullDay(start) + " – " + fullDay(right)
+      : fullDay(start) === fullDay(right)
+        ? showTime(start) + "–" + stamp(right, offset, "time")
+        : showTime(start) + " – " + showTime(right);
   const portrait = /фикус|ficus/i.test(name)
     ? "ficus"
     : /монстер|monstera/i.test(name)
@@ -513,20 +616,50 @@ export function Sensors({
       : /бонс|bonsai/i.test(name)
         ? "bonsai"
         : null;
-  const move = (target: number | null) => {
+  const apply = (next: SensorRange, history: SensorRange[] = []) => {
     focus(null);
-    until(target);
+    setAnchor(null);
+    setPrevious(history);
+    setRange(next);
   };
-  const missed =
-    data?.since == null
-      ? 0
-      : Math.max(
-          0,
-          (right - Math.max(start, data.since)) / minute +
-            1 -
-            data.readings.length -
-            (end === null && last?.at !== right ? 1 : 0),
-        );
+  const move = (target: number | null) => apply({ minutes, end: target });
+  const stepLabel =
+    stepMs < minute
+      ? legacyUntil > start
+        ? "1 мин / 10 с"
+        : "10 с"
+      : stepMs === 3600000
+        ? "1 ч"
+        : stepMs / minute + " мин";
+  const [exporting, setExporting] = useState(false);
+  const [csvError, setCsvError] = useState(false);
+  const exportRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setCsvError(false);
+    setExporting(false);
+    return () => exportRequest.current?.abort();
+  }, [minutes, end]);
+  async function saveCsv() {
+    if (!data || exporting) return;
+    const request = new AbortController();
+    exportRequest.current = request;
+    setExporting(true);
+    setCsvError(false);
+    try {
+      const blob = await exportHistory(
+        start,
+        right,
+        data,
+        demo,
+        request.signal,
+      );
+      if (!request.signal.aborted) download(blob, start, demo);
+    } catch {
+      if (!request.signal.aborted) setCsvError(true);
+    } finally {
+      if (!request.signal.aborted) setExporting(false);
+    }
+  }
   const status = failed
     ? "Ошибка обновления"
     : !data
@@ -583,11 +716,8 @@ export function Sensors({
             {periods.map(([n, title]) => (
               <button
                 key={n}
-                aria-pressed={minutes === n}
-                onClick={() => {
-                  range(n);
-                  move(null);
-                }}
+                aria-pressed={!historical && minutes === n}
+                onClick={() => apply({ minutes: n, end: null })}
               >
                 {title}
               </button>
@@ -601,13 +731,23 @@ export function Sensors({
             >
               <ChevronLeft size={17} />
             </button>
-            <span>{data ? windowLabel : "…"}</span>
+            <SensorPeriod
+              start={start}
+              right={right}
+              offset={offset}
+              since={data?.since ?? null}
+              skew={skew}
+              active={historical || custom}
+              relative={custom && !historical}
+              label={data ? windowLabel : "…"}
+              apply={(next) => apply(next)}
+            />
             <button
               aria-label="Позже"
               disabled={!historical || !data}
               onClick={() => {
                 const next = right + minutes * minute;
-                move(data && next < floorMinute(data.now) ? next : null);
+                move(next < floorMinute(Date.now() + skew) ? next : null);
               }}
             >
               <ChevronRight size={17} />
@@ -636,27 +776,43 @@ export function Sensors({
                   focus(at);
                 }}
                 active={active === m.track.key}
+                anchor={anchor}
+                setAnchor={setAnchor}
+                zoom={(next) => apply(next, [...previous, range])}
                 bottom={model.at(-1) === m}
+                legacyUntil={legacyUntil}
                 selected={selected}
               />
             ))}
           </div>
           <div className="sn-caption">
             <span>
-              {selectedTime !== null ? showTime(selectedTime) : "Шаг 1 мин"} ·{" "}
-              {zone(offset)}
+              {selectedTime !== null
+                ? stamp(
+                    selectedTime,
+                    offset,
+                    "both",
+                    stepMs < minute && selectedTime >= legacyUntil,
+                  )
+                : "Шаг " + stepLabel}{" "}
+              · {zone(offset)}
             </span>
             {model.some((m) => m.gaps) && (
               <span className="sn-gap-key">Нет данных</span>
             )}
+            {previous.length > 0 && (
+              <button
+                onClick={() =>
+                  apply(previous[previous.length - 1], previous.slice(0, -1))
+                }
+              >
+                <Undo2 size={16} /> Вернуть период
+              </button>
+            )}
             {selectedTime !== null || historical ? (
               <button onClick={() => move(null)}>К последним</button>
             ) : (
-              <span>
-                {missed
-                  ? "Пропуски · " + count(missed) + " мин"
-                  : "Замеры · " + count(data.readings.length)}
-              </span>
+              <span>Точек · {count(data.readings.length)}</span>
             )}
           </div>
           <div className="sn-report">
@@ -665,14 +821,19 @@ export function Sensors({
               className="sn-csv"
               aria-label="Скачать CSV"
               title="Все каналы за период, время в UTC"
-              disabled={!last}
-              onClick={() => data && download(data.readings, demo)}
+              disabled={!last || exporting}
+              onClick={saveCsv}
             >
               <Download size={17} />
-              CSV
+              {exporting ? "Готовим…" : "CSV"}
             </button>
           </div>
-          <Summary model={model} total={minutes} />
+          {csvError && (
+            <p className="sn-error" role="alert">
+              Не удалось скачать CSV. Попробуй ещё раз.
+            </p>
+          )}
+          <Summary model={model} total={total} />
           {last && (
             <Journal
               key={minutes + "-" + end}

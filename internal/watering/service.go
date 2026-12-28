@@ -28,6 +28,7 @@ type Reading struct {
 	At                    int64
 	Soil                  []*int16
 	Temperature, Humidity *float64
+	StepSeconds           int
 }
 
 type History struct {
@@ -38,7 +39,7 @@ type History struct {
 // Store calls check while holding the same lock used to exchange device data.
 type Store interface {
 	Read(context.Context) (State, error)
-	Readings(context.Context, int64, int64) (History, error)
+	Readings(context.Context, int64, int64, int) (History, error)
 	Uptime(context.Context) (Uptime, error)
 	Enqueue(context.Context, Command, json.RawMessage, func(Snapshot, int64) string) (string, error)
 	Exchange(context.Context, json.RawMessage) (json.RawMessage, error)

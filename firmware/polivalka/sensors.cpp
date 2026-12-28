@@ -13,7 +13,7 @@ constexpr uint8_t sht = 0x44;
 constexpr adc_channel_t channels[] = {ADC_CHANNEL_6, ADC_CHANNEL_7, ADC_CHANNEL_5,
                                       ADC_CHANNEL_0, ADC_CHANNEL_3};  // GPIO 34,35,33,36,39
 adc_oneshot_unit_handle_t adc = nullptr;
-ReadingBuffer<360> pending;
+ReadingBuffer<queueCapacity> pending;
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 bool serverReady = false;
 
@@ -65,9 +65,9 @@ void sampleTask(void*) {
   uint32_t last = 0;
   for (;;) {
     const auto now = time(nullptr);
-    if (now >= 1704067200 && uint32_t(now / 60) != last) {
+    if (now >= 1704067200 && uint32_t(now / sampleSeconds) != last) {
       Reading r;
-      r.minute = last = now / 60;
+      r.slot = last = now / sampleSeconds;
       if (!bus) {
         bus = Wire1.begin(18, 19, 100000);
         if (bus) Wire1.setTimeOut(40);
@@ -105,8 +105,12 @@ void addReading(JsonDocument& packet) {
   const bool available = pending.peek(r);
   portEXIT_CRITICAL(&lock);
   if (!available) return;
+  // Re-arm on a successful exchange. If the connection breaks during a
+  // rollback, the next handshake must not send an unsupported reading.
+  serverReady = false;
   auto data = packet["reading"].to<JsonObject>();
   data["at"] = r.at();
+  data["stepSeconds"] = sampleSeconds;
   auto soil = data["soil"].to<JsonArray>();
   for (auto v : r.soil) {
     if (v < 0) soil.add(nullptr);
@@ -126,7 +130,7 @@ void addReading(JsonDocument& packet) {
 void confirmReading(JsonDocument& reply) {
 #if !WATERING_DRY_RUN
   // Older servers do not advertise support and reject unknown packet fields.
-  serverReady = reply["sensors"] | false;
+  serverReady = (reply["sensors"] | false) && (reply["sampleSeconds"] | 60U) == sampleSeconds;
   const int64_t at = reply["recordedAt"].as<int64_t>();
   if (at > 0) {
     portENTER_CRITICAL(&lock);
