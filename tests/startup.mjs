@@ -3,6 +3,32 @@ import assert from "node:assert/strict";
 import { initial } from "../shared/initial.ts";
 const browser = await webkit.launch();
 try {
+  {
+    const page = await browser.newPage(devices["iPhone 15 Pro"]);
+    page.setDefaultTimeout(6500);
+    await page.goto(
+      new URL("/sensors#demo", process.env.BASE_URL || "http://127.0.0.1:4173")
+        .href,
+    );
+    await page.locator(".sn-air .sn-plot").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const aboveDock = await page.evaluate(() => {
+      const dock = document
+        .querySelector(".pv-header nav")
+        .getBoundingClientRect();
+      const time = document
+        .querySelector(".sn-ticks span:last-child")
+        .getBoundingClientRect();
+      return time.bottom < dock.top;
+    });
+    assert(aboveDock, "Shared timeline should fit above the phone dock");
+    await page.locator(".sn-temp .sn-plot").tap();
+    assert.equal(await page.locator(".sn-cross").count(), 3);
+    assert.equal(await page.locator(".sn-tag").count(), 1);
+    await page.getByRole("button", { name: "К последним" }).tap();
+    assert.equal(await page.locator(".sn-cross").count(), 0);
+    await page.close();
+  }
   for (const mode of ["saved", "retry", "expired"]) {
     const page = await browser.newPage(devices["iPhone 15 Pro"]);
     page.setDefaultTimeout(5500);

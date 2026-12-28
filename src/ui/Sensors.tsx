@@ -235,7 +235,11 @@ function Plot({
             }}
             onPointerDown={inspect}
             onPointerLeave={(e) => {
-              if (e.pointerType === "mouse") focus(null);
+              if (
+                e.pointerType === "mouse" &&
+                matchMedia("(hover: hover)").matches
+              )
+                focus(null);
             }}
             onKeyDown={(e) => {
               const step = e.shiftKey ? 60 : 1;
