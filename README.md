@@ -28,6 +28,7 @@ npm run dev -- --open /#demo
 | Панель | [React и TypeScript](src/) · [Экраны](src/ui/) · [Дизайн](docs/design.md) |
 | API | [OpenAPI](openapi.yaml) · [Кодогенерация ogen](internal/api/) · [HTTP и WebSocket](internal/httpapi/) |
 | Сервер | [Точка входа](cmd/polivalka/) · [Логика полива](internal/watering/) · [PostgreSQL](internal/postgres/) · [Запуск](server/README.md) |
+| [MCP](server/README.md#mcp) | Streamable HTTP на `/mcp` для чтения датчиков, диагностики и управления поливом |
 | Устройство | [Прошивка ESP32](firmware/README.md) · [Подключение и печать](hardware/README.md) · [Ключ крышки R3](hardware/print/01-CONTROL/Key.stl) |
 | Публикация | [GitHub Actions](.github/workflows/check.yml) · [Деплой и откат](deploy/README.md) |
 

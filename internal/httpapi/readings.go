@@ -11,23 +11,32 @@ import (
 var historySlots = make(chan struct{}, 2)
 
 func (h handler) GetReadings(ctx context.Context, p api.GetReadingsParams) (api.GetReadingsRes, error) {
-	select {
-	case historySlots <- struct{}{}:
-		defer func() { <-historySlots }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
 	now := time.Now().UnixMilli()
 	end := min(now, p.End.Or(now)) / 60000 * 60000
 	step := int(p.Step.Or(api.GetReadingsStep60))
 	if p.Minutes > 1440 {
 		step = max(step, 60)
 	}
-	history, err := h.service.Store.Readings(ctx, end-int64(p.Minutes-1)*60000, min(end+60000, now+1), step)
+	out, err := h.readings(ctx, end-int64(p.Minutes-1)*60000, min(end+60000, now+1), step)
 	if err != nil {
 		return nil, err
 	}
-	out := &api.GetReadingsOK{Now: now, Since: nullable(history.Since), Readings: make([]api.Reading, len(history.Readings))}
+	out.Now = now
+	return out, nil
+}
+
+func (h handler) readings(ctx context.Context, from, until int64, step int) (*api.GetReadingsOK, error) {
+	select {
+	case historySlots <- struct{}{}:
+		defer func() { <-historySlots }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	history, err := h.service.Store.Readings(ctx, from, until, step)
+	if err != nil {
+		return nil, err
+	}
+	out := &api.GetReadingsOK{Since: nullable(history.Since), Readings: make([]api.Reading, len(history.Readings))}
 	for i, r := range history.Readings {
 		v := &out.Readings[i]
 		v.At = r.At
