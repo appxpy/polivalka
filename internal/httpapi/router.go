@@ -14,7 +14,10 @@ import (
 
 const origin = "https://polivalka.appxpy.com"
 
-type Keys struct{ Device, Panel, JWT, Origin string }
+type Keys struct {
+	Device, Panel, JWT, Origin string
+	MCPTokenSHA256             string
+}
 
 type Routes struct {
 	Panel, Web http.Handler
@@ -28,6 +31,10 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 	}
 	d := &device{token: keys.Device, store: store}
 	h := handler{keys: keys, pings: &d.pings, service: watering.Service{Store: store, Connected: d.online.Load}, sessions: sessions}
+	mcpEndpoint, err := h.mcpEndpoint()
+	if err != nil {
+		return Routes{}, err
+	}
 	web, err := api.NewServer(h, h)
 	if err != nil {
 		return Routes{}, err
@@ -63,6 +70,10 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 			name, ok := strings.CutPrefix(r.URL.Path, "/polivalka/web")
 			if !ok || !strings.HasPrefix(name, "/") || !equal(r.Header.Get("X-Polivalka-Origin"), keys.Origin) {
 				http.NotFound(w, r)
+				return
+			}
+			if name == "/mcp" {
+				mcpEndpoint.ServeHTTP(w, r)
 				return
 			}
 			if !strings.HasPrefix(name, "/api/") {

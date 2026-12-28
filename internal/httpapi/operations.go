@@ -23,6 +23,10 @@ type handler struct {
 }
 
 func (h handler) GetState(ctx context.Context) (api.GetStateRes, error) {
+	return h.state(ctx)
+}
+
+func (h handler) state(ctx context.Context) (*api.State, error) {
 	s, err := h.service.State(ctx)
 	if err != nil {
 		return nil, err
