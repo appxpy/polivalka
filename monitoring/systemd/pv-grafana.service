@@ -1,0 +1,10 @@
+[Unit]
+Description=Proxy the private Grafana socket to the loopback listener
+After=docker.service
+[Service]
+ExecStart=/lib/systemd/systemd-socket-proxyd 127.0.0.1:13000
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict

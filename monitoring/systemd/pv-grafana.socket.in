@@ -1,0 +1,9 @@
+[Unit]
+Description=Grafana private ingress
+[Socket]
+ListenStream=@SINK@:13001
+FreeBind=true
+IPAddressDeny=any
+IPAddressAllow=@SOURCE@/32
+[Install]
+WantedBy=sockets.target

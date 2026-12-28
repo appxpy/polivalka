@@ -1,0 +1,28 @@
+[Unit]
+Description=Polivalka health checks and Telegram alarms
+After=network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+[Service]
+EnvironmentFile=/opt/pv-watch/watch.env
+DynamicUser=yes
+StateDirectory=pv-watch
+WorkingDirectory=/var/lib/pv-watch
+ExecStart=/usr/bin/python3 -E -s -B -u /usr/local/lib/pv-watch/watch.py
+Restart=always
+RestartSec=6
+MemoryMax=80M
+CPUQuota=16%
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+[Install]
+WantedBy=multi-user.target
