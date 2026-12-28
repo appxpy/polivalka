@@ -54,6 +54,7 @@ func run(ctx context.Context) error {
 		Device: os.Getenv("DEVICE_TOKEN"), Panel: os.Getenv("PANEL_KEY"),
 		JWT: os.Getenv("JWT_SECRET"), Origin: os.Getenv("WEB_ORIGIN_KEY"),
 		MCPTokenSHA256: os.Getenv("MCP_TOKEN_SHA256"),
+		MonitorSHA256:  os.Getenv("MONITOR_TOKEN_SHA256"),
 	}
 	used := map[string]bool{}
 	for _, k := range []string{keys.Device, keys.Panel, keys.JWT, keys.Origin} {

@@ -25,6 +25,7 @@ type device struct {
 	online   atomic.Bool
 	pings    pingWindow
 	previous int64
+	stats    counters
 }
 
 func (d *device) replace(next *websocket.Conn) {
@@ -52,6 +53,7 @@ func (d *device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil || kind != websocket.MessageText || !equal(string(key), d.token) {
 		return
 	}
+	d.stats.connections.Add(1)
 	d.replace(ws)
 	defer func() {
 		d.mu.Lock()
@@ -79,6 +81,7 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	received := time.Now().UnixMilli()
 	var packet api.SyncDeviceReq
 	if !utf8.Valid(body) || json.Unmarshal(body, &packet) != nil || packet.Validate() != nil || !validSnapshot(packet.Snapshot) {
+		d.stats.invalid.Add(1)
 		slog.Warn("device packet rejected")
 		return false
 	}
@@ -106,8 +109,13 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	}
 	cmd, err := d.store.Exchange(ctx, data)
 	if err != nil {
+		d.stats.dbErrors.Add(1)
 		slog.Error("device exchange failed")
 		return false
+	}
+	d.stats.frames.Add(1)
+	if ack, ok := packet.Result.Get(); ok && !ack.Ok {
+		d.stats.ackErrors.Add(1)
 	}
 	// The ESP sends the previous round-trip time. The first packet on
 	// a new connection may still carry the last value from before an outage.

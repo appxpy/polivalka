@@ -15,8 +15,8 @@ import (
 const origin = "https://polivalka.appxpy.com"
 
 type Keys struct {
-	Device, Panel, JWT, Origin string
-	MCPTokenSHA256             string
+	Device, Panel, JWT, Origin    string
+	MCPTokenSHA256, MonitorSHA256 string
 }
 
 type Routes struct {
@@ -39,6 +39,8 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 	if err != nil {
 		return Routes{}, err
 	}
+	telemetry := d.telemetry(keys.MonitorSHA256)
+	observed := d.stats.observe(web)
 	h.private = true
 	panel, err := api.NewServer(h, h)
 	if err != nil {
@@ -67,6 +69,10 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 			if health(w, r) {
 				return
 			}
+			if r.URL.Path == "/internal/telemetry" {
+				telemetry.ServeHTTP(w, r)
+				return
+			}
 			name, ok := strings.CutPrefix(r.URL.Path, "/polivalka/web")
 			if !ok || !strings.HasPrefix(name, "/") || !equal(r.Header.Get("X-Polivalka-Origin"), keys.Origin) {
 				http.NotFound(w, r)
@@ -93,7 +99,7 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 			if auth != "" {
 				r.Header.Del("Cookie")
 			}
-			serveAPI(web, w, r, name)
+			serveAPI(observed, w, r, name)
 		}),
 	}, nil
 }
