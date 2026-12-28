@@ -30,6 +30,7 @@ npm run dev -- --open /#demo
 | Сервер | [Точка входа](cmd/polivalka/) · [Логика полива](internal/watering/) · [PostgreSQL](internal/postgres/) · [Запуск](server/README.md) |
 | [MCP](server/README.md#mcp) | Streamable HTTP на `/mcp` для чтения датчиков, диагностики и управления поливом |
 | Устройство | [Прошивка ESP32](firmware/README.md) · [Подключение и печать](hardware/README.md) · [Ключ крышки R3](hardware/print/01-CONTROL/Key.stl) |
+| Мониторинг | [Дашборды Grafana, метрики и оповещения из двух регионов](monitoring/) |
 | Публикация | [GitHub Actions](.github/workflows/check.yml) · [Деплой и откат](deploy/README.md) |
 
 Браузер обращается к одному домену. HTTPS завершается на HAProxy самого appxpy-ru. Cloudflare обслуживает только DNS. Там Go отдаёт интерфейс и проверяет сессии в PostgreSQL. ESP32 поддерживает отдельное WebSocket-соединение с сервером и получает команды в ответ на обновления состояния.

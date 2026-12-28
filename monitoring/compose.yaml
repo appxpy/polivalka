@@ -1,0 +1,68 @@
+name: pv-watch
+services:
+  metrics:
+    image: victoriametrics/victoria-metrics:v1.159.0@sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14
+    ports: ["127.0.0.1:18428:8428"]
+    volumes: ["data:/victoria-metrics-data"]
+    command:
+      - -retentionPeriod=90d
+      - -memory.allowedBytes=40MiB
+      - -search.latencyOffset=4s
+      - -search.maxMemoryPerQuery=24MiB
+      - -search.maxConcurrentRequests=3
+      - -search.maxUniqueTimeseries=5000
+      - -storage.minFreeDiskSpaceBytes=1GiB
+      - -dedup.minScrapeInterval=1s
+      - -enableTCP6=false
+    environment:
+      GOMAXPROCS: "1"
+      GOMEMLIMIT: 142MiB
+    restart: unless-stopped
+    mem_limit: 200m
+    cpus: 0.42
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logs
+      driver: local
+      options: {max-size: 8m, max-file: "3"}
+  grafana:
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    ports: ["127.0.0.1:13000:3000"]
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./boards:/var/lib/polivalka:ro
+      - ./provisioning:/etc/grafana/provisioning:ro
+    env_file: grafana.env
+    environment:
+      GOMAXPROCS: "1"
+      GOMEMLIMIT: 230MiB
+      GF_SERVER_DOMAIN: monitoring.polivalka.appxpy.com
+      GF_SERVER_ROOT_URL: https://monitoring.polivalka.appxpy.com/
+      GF_SERVER_ENABLE_GZIP: "true"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: lax
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_ORG_CREATE: "false"
+      GF_USERS_DEFAULT_THEME: dark
+      GF_USERS_DEFAULT_LANGUAGE: ru-RU
+      GF_USERS_DEFAULT_TIMEZONE: Europe/Moscow
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_UNIFIED_ALERTING_ENABLED: "false"
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 10s
+      GF_LOG_LEVEL: warn
+    depends_on: [metrics]
+    restart: unless-stopped
+    mem_limit: 400m
+    cpus: 0.55
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logs
+volumes:
+  data:
+  grafana:

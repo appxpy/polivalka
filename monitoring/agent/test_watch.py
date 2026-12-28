@@ -1,0 +1,237 @@
+"""Offline checks. No Telegram credentials, networks or hardware are needed."""
+
+import json
+import os
+import sqlite3
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, call, patch
+
+import checks
+import measure
+
+with patch.dict(
+    os.environ, REGION="ru", SINK_ADDRESS="127.0.0.1", PEER_KEY="unit-test"
+):
+    import watch
+
+
+class PersistenceTest(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.out = checks.Delivery(self.db)
+        self.alarms = checks.Alarms(self.db, "ru", self.out.enqueue)
+
+    def test_debounce_recovery_and_repeat(self):
+        def tick(bad, t):
+            self.alarms.check("api", bad, 60, "A < B", now=t)
+
+        tick(True, 10)
+        tick(False, 69)
+        tick(True, 70)
+        tick(True, 129)
+        self.assertEqual(self.alarms.count(), 0)
+        tick(True, 130)
+        tick(True, 131)
+        tick(True, 130 + 21600)
+        tick(False, 22000)
+        tick(True, 22012)
+        tick(False, 22022)
+        self.assertEqual(self.alarms.count(), 1)
+        tick(False, 22042)
+        self.assertEqual(self.alarms.count(), 0)
+        notifications = [
+            v[0] for v in self.db.execute("select text from outbox order by id")
+        ]
+        self.assertEqual(len(notifications), 3)
+        self.assertIn("A &lt; B", notifications[0])
+        self.assertIn("Всё ещё сбой", notifications[1])
+        self.assertIn("Восстановлено", notifications[2])
+
+    @patch("checks.send", side_effect=[False, True, True])
+    def test_failed_delivery_and_recovery_are_durable_and_ordered(self, send):
+        with TemporaryDirectory() as d:
+            path = Path(d) / "state"
+            db = sqlite3.connect(path)
+            out = checks.Delivery(db)
+            checks.Alarms(db, "us", out.enqueue).check("x", True, 0, "test", now=10)
+            out.flush()
+            out.flush()
+            self.assertEqual(send.call_count, 1)
+            db.close()
+            db = sqlite3.connect(path)
+            try:
+                out = checks.Delivery(db)
+                checks.Alarms(db, "us", out.enqueue).check(
+                    "x", False, 0, "test", now=40, clear=0
+                )
+                out.flush()
+                out.flush()
+                self.assertEqual(
+                    db.execute("select count(*) from outbox").fetchone()[0], 0
+                )
+                self.assertEqual(send.call_args_list[0], send.call_args_list[1])
+                self.assertIn("Восстановлено", send.call_args.args[0])
+            finally:
+                db.close()
+
+    @patch.dict(os.environ, TG_CHAT="test", REGION="ru")
+    @patch("checks.telegram", return_value=False)
+    @patch("checks.relay", return_value=True)
+    def test_relay_once_and_no_loop(self, relay, telegram):
+        self.assertTrue(checks.send("test", True))
+        with patch.dict(os.environ, REGION="us"):
+            self.assertFalse(checks.send("test", True))
+        relay.assert_called_once_with("test", True)
+        self.assertEqual(telegram.call_count, 2)
+
+    @patch("watch.fetch", side_effect=[OSError(), b"unexpected", b"ready"])
+    def test_spool_survives_failure(self, fetch):
+        self.db.execute("create table spool(id integer primary key, payload blob)")
+        self.db.executemany("insert into spool(payload) values(?)", [(b"a",), (b"b",)])
+        for error in (OSError, ValueError):
+            with self.assertRaises(error):
+                watch.push(self.db)
+            self.assertEqual(
+                self.db.execute("select count(*) from spool").fetchone()[0], 2
+            )
+        watch.push(self.db)
+        self.assertEqual(self.db.execute("select count(*) from spool").fetchone()[0], 0)
+        self.assertEqual(
+            fetch.call_args_list, [call(watch.PEER_URL, b"ab", watch.PEER, 5)] * 3
+        )
+
+
+class TelemetryTest(unittest.TestCase):
+    def setUp(self):
+        self.now = 1700000000000
+        self.sample = {
+            "at": self.now,
+            "humidity": 41.2,
+            "temperature": 20.1,
+            "soil": [2001, 1809, None, None, None],
+            "step_s": 10,
+        }
+        db = dict.fromkeys(
+            [
+                "dbBytes",
+                "soilBytes",
+                "connections",
+                "commits",
+                "rollbacks",
+                "deadlocks",
+                "cacheHits",
+                "diskReads",
+                "waiting",
+                "expired",
+                "schedules",
+                "outages24h",
+            ],
+            0,
+        )
+        db.update(
+            seen=self.now,
+            readings=[self.sample],
+            doses=[],
+            device={"phase": "idle", "empty": False, "pump": False, "clock": True},
+            channels=[{"id": 1, "available": False, "openUs": 1500, "closedUs": 1875}],
+        )
+        self.data = dict.fromkeys(
+            [
+                "dbMs",
+                "uptime",
+                "heap",
+                "gc",
+                "goroutines",
+                "requests",
+                "http4xx",
+                "http5xx",
+                "httpSeconds",
+                "connections",
+                "frames",
+                "invalid",
+                "dbErrors",
+                "ackErrors",
+            ],
+            0,
+        )
+        self.data.update(db=db, pings=[], socket=True)
+        self.device = measure.Device()
+
+    def collect(self, elapsed=0):
+        b = measure.Batch("ru", self.now + elapsed)
+        alarm = Mock()
+        with patch.dict(os.environ, SOIL_CHANNELS="AB"):
+            self.device.collect(b, self.data, alarm)
+        return b.encode().decode(), {
+            c.args[0] for c in alarm.call_args_list if c.args[1]
+        }
+
+    def test_probe_is_independent_of_valve(self):
+        lines, alarms = self.collect()
+        self.assertFalse(alarms)
+        self.assertIn('pv_valve_enabled{zone="ru",channel="B"} 0', lines)
+        self.assertIn('pv_probe_ok{zone="ru",channel="B"} 1', lines)
+        self.assertIn('pv_soil_observed_adc{zone="ru",channel="B"} 1809', lines)
+        lines, _ = self.collect(1000)
+        self.assertNotIn("pv_soil_adc", lines)
+
+    def test_rails_and_disconnected_values_never_enter_trend(self):
+        self.sample["soil"] = [0, None, 4095, 1500, None]
+        self.sample["temperature"] = None
+        b = measure.Batch("ru", self.now)
+        measure.sample(b.put, self.sample, ["D"])
+        self.assertNotIn(b"pv_soil_observed_adc", b.encode())
+        self.assertEqual(b.encode().count(b"pv_soil_adc"), 3)
+        self.assertEqual(self.collect()[1], {"probeA", "probeB", "air"})
+
+    def test_lost_heartbeat_invalidates_live_state(self):
+        lines, alarms = self.collect(60000)
+        self.assertEqual(alarms, {"controller"})
+        self.assertIn('pv_heartbeat_present{zone="ru"} 0', lines)
+        self.assertNotIn("pv_pump", lines)
+        self.assertNotIn("pv_probe_ok", lines)
+
+    def test_error_burst_and_counter_reset(self):
+        self.data["http5xx"] = 500
+        self.assertFalse(self.collect()[1])
+        self.data["http5xx"] = 0
+        self.assertFalse(self.collect()[1])
+        self.data["http5xx"] = 2
+        self.assertFalse(self.collect()[1])
+        self.data["http5xx"] = 3
+        self.assertIn("api-errors", self.collect()[1])
+        self.assertNotIn("api-errors", self.collect(120000)[1])
+
+    def test_not_a_label_or_measurement(self):
+        b = measure.Batch("us", self.now)
+        for v in (None, float("nan"), float("inf")):
+            b.put("voltage", v)
+        b.put("test", 42, channel='A"}\npv_other{')
+        self.assertEqual(b.encode(), b"")
+
+
+class DashboardTest(unittest.TestCase):
+    def test_dashboard_grid_and_datasources(self):
+        base = Path(__file__).resolve().parents[1]
+        for uid in ("pv-live", "pv-ops"):
+            board = json.loads((base / "boards" / (uid + ".json")).read_text())
+            self.assertEqual(board["uid"], uid)
+            self.assertGreater(len(board["panels"]), 40)
+            occupied = set()
+            for panel in board["panels"]:
+                g = panel["gridPos"]
+                self.assertLessEqual(g["x"] + g["w"], 24)
+                for x in range(g["x"], g["x"] + g["w"]):
+                    for y in range(g["y"], g["y"] + g["h"]):
+                        self.assertNotIn((x, y), occupied)
+                        occupied.add((x, y))
+                if panel["type"] == "row":
+                    continue
+                self.assertTrue(panel["targets"])
+                for query in panel["targets"]:
+                    self.assertEqual(query["datasource"]["uid"], "pv-metrics")
+                    self.assertIn("pv_", query["expr"])
+                    self.assertNotEqual(query["instant"], query["range"])

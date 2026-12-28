@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: Polivalka
+    uid: pv-metrics
+    type: prometheus
+    access: proxy
+    url: http://metrics:8428
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      prometheusType: Prometheus
+      prometheusVersion: 2.50.0
+      timeInterval: 10s
+      cacheLevel: None
