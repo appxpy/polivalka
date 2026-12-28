@@ -874,6 +874,7 @@ func (s *Error) SetError(val string) {
 	s.Error = val
 }
 
+func (*Error) getReadingsRes()   {}
 func (*Error) getStateRes()      {}
 func (*Error) getUptimeRes()     {}
 func (*Error) loginRes()         {}
@@ -957,6 +958,44 @@ func (s *Event) SetText(val string) {
 func (s *Event) SetMl(val OptInt) {
 	s.Ml = val
 }
+
+type GetReadingsOK struct {
+	Now      int64     `json:"now"`
+	Since    NilInt64  `json:"since"`
+	Readings []Reading `json:"readings"`
+}
+
+// GetNow returns the value of Now.
+func (s *GetReadingsOK) GetNow() int64 {
+	return s.Now
+}
+
+// GetSince returns the value of Since.
+func (s *GetReadingsOK) GetSince() NilInt64 {
+	return s.Since
+}
+
+// GetReadings returns the value of Readings.
+func (s *GetReadingsOK) GetReadings() []Reading {
+	return s.Readings
+}
+
+// SetNow sets the value of Now.
+func (s *GetReadingsOK) SetNow(val int64) {
+	s.Now = val
+}
+
+// SetSince sets the value of Since.
+func (s *GetReadingsOK) SetSince(val NilInt64) {
+	s.Since = val
+}
+
+// SetReadings sets the value of Readings.
+func (s *GetReadingsOK) SetReadings(val []Reading) {
+	s.Readings = val
+}
+
+func (*GetReadingsOK) getReadingsRes() {}
 
 type GetUptimeOK struct {
 	Now   int64        `json:"now"`
@@ -1257,6 +1296,51 @@ func (o NilDeviceMode) Or(d DeviceMode) DeviceMode {
 	return d
 }
 
+// NewNilFloat64 returns new NilFloat64 with value set to v.
+func NewNilFloat64(v float64) NilFloat64 {
+	return NilFloat64{
+		Value: v,
+	}
+}
+
+// NilFloat64 is nullable float64.
+type NilFloat64 struct {
+	Value float64
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFloat64) SetTo(v float64) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFloat64) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFloat64) SetToNull() {
+	o.Null = true
+	var v float64
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFloat64) Get() (v float64, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFloat64) Or(d float64) float64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilInt returns new NilInt with value set to v.
 func NewNilInt(v int) NilInt {
 	return NilInt{
@@ -1394,6 +1478,52 @@ func (o NilResult) Or(d Result) Result {
 
 type Offset int
 
+// NewOptBool returns new OptBool with value set to v.
+func NewOptBool(v bool) OptBool {
+	return OptBool{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBool is optional bool.
+type OptBool struct {
+	Value bool
+	Set   bool
+}
+
+// IsSet returns true if OptBool was set.
+func (o OptBool) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBool) Reset() {
+	var v bool
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBool) SetTo(v bool) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBool) Get() (v bool, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDeviceDraft returns new OptDeviceDraft with value set to v.
 func NewOptDeviceDraft(v DeviceDraft) OptDeviceDraft {
 	return OptDeviceDraft{
@@ -1480,6 +1610,98 @@ func (o OptInt) Get() (v int, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInt64 returns new OptInt64 with value set to v.
+func NewOptInt64(v int64) OptInt64 {
+	return OptInt64{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInt64 is optional int64.
+type OptInt64 struct {
+	Value int64
+	Set   bool
+}
+
+// IsSet returns true if OptInt64 was set.
+func (o OptInt64) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInt64) Reset() {
+	var v int64
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInt64) SetTo(v int64) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInt64) Get() (v int64, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInt64) Or(d int64) int64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReading returns new OptReading with value set to v.
+func NewOptReading(v Reading) OptReading {
+	return OptReading{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReading is optional Reading.
+type OptReading struct {
+	Value Reading
+	Set   bool
+}
+
+// IsSet returns true if OptReading was set.
+func (o OptReading) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReading) Reset() {
+	var v Reading
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReading) SetTo(v Reading) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReading) Get() (v Reading, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReading) Or(d Reading) Reading {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -1629,6 +1851,58 @@ func (s *PlantRemoveCommandType) UnmarshalText(data []byte) error {
 }
 
 type Pulse int
+
+// Ref: #/components/schemas/Reading
+type Reading struct {
+	At int64 `json:"at"`
+	// Медианы 12-битных показаний АЦП для A–E. null означает
+	// отсутствие данных.
+	Soil []NilInt `json:"soil"`
+	// Температура воздуха в °C.
+	Temperature NilFloat64 `json:"temperature"`
+	// Относительная влажность воздуха в процентах.
+	Humidity NilFloat64 `json:"humidity"`
+}
+
+// GetAt returns the value of At.
+func (s *Reading) GetAt() int64 {
+	return s.At
+}
+
+// GetSoil returns the value of Soil.
+func (s *Reading) GetSoil() []NilInt {
+	return s.Soil
+}
+
+// GetTemperature returns the value of Temperature.
+func (s *Reading) GetTemperature() NilFloat64 {
+	return s.Temperature
+}
+
+// GetHumidity returns the value of Humidity.
+func (s *Reading) GetHumidity() NilFloat64 {
+	return s.Humidity
+}
+
+// SetAt sets the value of At.
+func (s *Reading) SetAt(val int64) {
+	s.At = val
+}
+
+// SetSoil sets the value of Soil.
+func (s *Reading) SetSoil(val []NilInt) {
+	s.Soil = val
+}
+
+// SetTemperature sets the value of Temperature.
+func (s *Reading) SetTemperature(val NilFloat64) {
+	s.Temperature = val
+}
+
+// SetHumidity sets the value of Humidity.
+func (s *Reading) SetHumidity(val NilFloat64) {
+	s.Humidity = val
+}
 
 // Ref: #/components/schemas/RenameCommand
 type RenameCommand struct {
@@ -2361,12 +2635,36 @@ type SubmitCommandConflict ErrorStatusCode
 func (*SubmitCommandConflict) submitCommandRes() {}
 
 type SyncDeviceOK struct {
-	Command NilCommand `json:"command"`
+	// Сервер поддерживает приём показаний.
+	Sensors OptBool `json:"sensors"`
+	// Подтверждение сохранённой минуты.
+	RecordedAt OptInt64   `json:"recordedAt"`
+	Command    NilCommand `json:"command"`
+}
+
+// GetSensors returns the value of Sensors.
+func (s *SyncDeviceOK) GetSensors() OptBool {
+	return s.Sensors
+}
+
+// GetRecordedAt returns the value of RecordedAt.
+func (s *SyncDeviceOK) GetRecordedAt() OptInt64 {
+	return s.RecordedAt
 }
 
 // GetCommand returns the value of Command.
 func (s *SyncDeviceOK) GetCommand() NilCommand {
 	return s.Command
+}
+
+// SetSensors sets the value of Sensors.
+func (s *SyncDeviceOK) SetSensors(val OptBool) {
+	s.Sensors = val
+}
+
+// SetRecordedAt sets the value of RecordedAt.
+func (s *SyncDeviceOK) SetRecordedAt(val OptInt64) {
+	s.RecordedAt = val
 }
 
 // SetCommand sets the value of Command.
@@ -2377,8 +2675,14 @@ func (s *SyncDeviceOK) SetCommand(val NilCommand) {
 func (*SyncDeviceOK) syncDeviceRes() {}
 
 type SyncDeviceReq struct {
-	Snapshot Snapshot  `json:"snapshot"`
-	Result   OptResult `json:"result"`
+	Reading  OptReading `json:"reading"`
+	Snapshot Snapshot   `json:"snapshot"`
+	Result   OptResult  `json:"result"`
+}
+
+// GetReading returns the value of Reading.
+func (s *SyncDeviceReq) GetReading() OptReading {
+	return s.Reading
 }
 
 // GetSnapshot returns the value of Snapshot.
@@ -2389,6 +2693,11 @@ func (s *SyncDeviceReq) GetSnapshot() Snapshot {
 // GetResult returns the value of Result.
 func (s *SyncDeviceReq) GetResult() OptResult {
 	return s.Result
+}
+
+// SetReading sets the value of Reading.
+func (s *SyncDeviceReq) SetReading(val OptReading) {
+	s.Reading = val
 }
 
 // SetSnapshot sets the value of Snapshot.

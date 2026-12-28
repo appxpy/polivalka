@@ -48,7 +48,7 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 				return
 			}
 			switch r.URL.Path {
-			case "/polivalka/state", "/polivalka/uptime", "/polivalka/commands":
+			case "/polivalka/state", "/polivalka/uptime", "/polivalka/readings", "/polivalka/commands":
 				r.Header.Del("Cookie")
 				r.Header.Set("Content-Type", "application/json")
 				serveAPI(panel, w, r, "/api"+strings.TrimPrefix(r.URL.Path, "/polivalka"))

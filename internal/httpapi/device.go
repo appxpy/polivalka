@@ -78,6 +78,16 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 		slog.Warn("device packet rejected")
 		return false
 	}
+	// A bad device clock must not block a stop command or poison the timeline.
+	var recordedAt int64
+	if reading, ok := packet.Reading.Get(); ok {
+		now := time.Now().UnixMilli()
+		if reading.At > now+60000 || reading.At < now-24*60*60000 {
+			packet.Reading.Reset()
+		} else {
+			recordedAt = reading.At
+		}
+	}
 	// Only persist the validated representation, including the final value
 	// of each field. Never forward the original untrusted JSON to PostgreSQL.
 	data, err := packet.MarshalJSON()
@@ -96,8 +106,10 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	}
 	d.online.Store(true)
 	reply, err := json.Marshal(struct {
-		Command json.RawMessage `json:"command"`
-	}{cmd})
+		Command    json.RawMessage `json:"command"`
+		Sensors    bool            `json:"sensors"`
+		RecordedAt int64           `json:"recordedAt,omitempty"`
+	}{cmd, true, recordedAt})
 	return err == nil && ws.Write(ctx, websocket.MessageText, reply) == nil
 }
 

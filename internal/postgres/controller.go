@@ -101,6 +101,12 @@ func (c Controller) Exchange(ctx context.Context, packet json.RawMessage) (comma
 		const sync = `
 			WITH incoming AS (
 				SELECT $1::jsonb->'snapshot' AS snap, $1::jsonb->'result' AS ack
+			), sampled AS (
+				INSERT INTO sensor_readings(at,soil,temperature,humidity)
+				SELECT r.at,r.soil,r.temperature,r.humidity
+				FROM jsonb_to_record($1::jsonb->'reading')
+				  AS r(at bigint,soil smallint[],temperature double precision,humidity double precision)
+				WHERE r.at IS NOT NULL ON CONFLICT (at) DO NOTHING
 			), accepted AS (
 				UPDATE commands SET done=true FROM incoming
 				WHERE id=ack->>'id' AND delivered AND NOT done RETURNING ack

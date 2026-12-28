@@ -9,6 +9,7 @@
 #include "core.h"
 #include "hardware.h"
 #include "transport.h"
+#include "sensors.h"
 #include "settings.h"
 using namespace watering;
 SET_LOOP_TASK_STACK_SIZE(24576);
@@ -264,6 +265,7 @@ void setup() {
   }
   if (xTaskCreatePinnedToCore(control, "control", 12288, nullptr, 3, nullptr, 1) != pdPASS) abort();
   startNetwork();
+  startSensors();
 }
 void loop() {
   if (!networkReady()) return;
@@ -279,6 +281,7 @@ void loop() {
     packet["result"]["ok"] = resultOK;
     packet["result"]["message"] = resultText;
   }
+  addReading(packet);
   String data;
   serializeJson(packet, data);
   // Only LinkRecovery handles Wi-Fi loss. A failed WSS exchange may belong
@@ -299,6 +302,7 @@ void loop() {
   if (!success) closeSocket();
   bool fast = false;
   if (success) {
+    confirmReading(reply);
     Guard g;
     lastGood = millis();
     pingMs = elapsed;

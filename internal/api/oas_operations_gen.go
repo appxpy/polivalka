@@ -6,6 +6,7 @@ package api
 type OperationName = string
 
 const (
+	GetReadingsOperation   OperationName = "GetReadings"
 	GetStateOperation      OperationName = "GetState"
 	GetUptimeOperation     OperationName = "GetUptime"
 	LoginOperation         OperationName = "Login"

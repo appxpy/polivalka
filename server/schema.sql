@@ -12,3 +12,12 @@ CREATE TABLE IF NOT EXISTS outages (
   ended bigint NOT NULL CHECK (ended > started)
 );
 CREATE INDEX IF NOT EXISTS outage_end ON outages(ended);
+
+-- UTC minute of acquisition, not time of delivery. One ESP32, five fixed inputs.
+CREATE TABLE IF NOT EXISTS sensor_readings (
+  at bigint PRIMARY KEY CHECK (at % 60000 = 0),
+  soil smallint[] NOT NULL CHECK (cardinality(soil) = 5 AND 0 <= ALL(soil) AND 4095 >= ALL(soil)),
+  temperature double precision CHECK (temperature BETWEEN -45 AND 130),
+  humidity double precision CHECK (humidity BETWEEN 0 AND 100),
+  received_at timestamptz NOT NULL DEFAULT now()
+);

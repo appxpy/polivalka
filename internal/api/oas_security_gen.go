@@ -66,6 +66,7 @@ func GetRolesForDeviceKey(operation string) []string {
 
 // operationRolesOwner is a private map storing roles per operation.
 var operationRolesOwner = map[string][]string{
+	GetReadingsOperation:   []string{},
 	GetStateOperation:      []string{},
 	GetUptimeOperation:     []string{},
 	LoginOperation:         []string{},
@@ -95,6 +96,7 @@ func GetRolesForOwner(operation string) []string {
 
 // operationRolesSession is a private map storing roles per operation.
 var operationRolesSession = map[string][]string{
+	GetReadingsOperation:   []string{},
 	GetStateOperation:      []string{},
 	GetUptimeOperation:     []string{},
 	LogoutOperation:        []string{},

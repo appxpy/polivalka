@@ -8,6 +8,13 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// GetReadings implements getReadings operation.
+	//
+	// Окно включает последнюю минуту. Время UTC. Пропущенные
+	// минуты не заполняются.
+	//
+	// GET /api/readings
+	GetReadings(ctx context.Context, params GetReadingsParams) (GetReadingsRes, error)
 	// GetState implements getState operation.
 	//
 	// Получить последнее известное состояние.

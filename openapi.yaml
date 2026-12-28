@@ -42,6 +42,37 @@ paths:
               required: true
               schema: {type: string}
         default: {$ref: '#/components/responses/Error'}
+  /api/readings:
+    get:
+      operationId: getReadings
+      summary: Минутные показания грунта и воздуха от старых к новым
+      description: Окно включает последнюю минуту. Время UTC. Пропущенные минуты не заполняются.
+      security: [{owner: []}, {session: []}]
+      parameters:
+        - name: minutes
+          in: query
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 44640}
+        - name: end
+          in: query
+          description: Последняя минута включительно, по умолчанию текущая.
+          schema: {type: integer, format: int64, minimum: 0, maximum: 4102444800000}
+      responses:
+        '200':
+          description: Время сервера, начало сбора и оригинальные замеры в выбранном окне.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, since, readings]
+                properties:
+                  now: {type: integer, format: int64}
+                  since: {type: integer, format: int64, nullable: true}
+                  readings:
+                    type: array
+                    items: {$ref: '#/components/schemas/Reading'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        default: {$ref: '#/components/responses/Error'}
   /api/uptime:
     get:
       operationId: getUptime
@@ -142,6 +173,7 @@ paths:
               additionalProperties: false
               required: [snapshot]
               properties:
+                reading: {$ref: '#/components/schemas/Reading'}
                 snapshot: {$ref: '#/components/schemas/Snapshot'}
                 result: {$ref: '#/components/schemas/Result'}
       responses:
@@ -153,6 +185,8 @@ paths:
                 type: object
                 required: [command]
                 properties:
+                  sensors: {type: boolean, description: Сервер поддерживает приём показаний.}
+                  recordedAt: {type: integer, format: int64, description: Подтверждение сохранённой минуты.}
                   command: {$ref: '#/components/schemas/NullableCommand'}
         '400': {$ref: '#/components/responses/Error'}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -183,6 +217,20 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    Reading:
+      type: object
+      additionalProperties: false
+      required: [at, soil, temperature, humidity]
+      properties:
+        at: {type: integer, format: int64, minimum: 1704067200000, maximum: 4102444800000, multipleOf: 60000}
+        soil:
+          type: array
+          description: Медианы 12-битных показаний АЦП для A–E. null означает отсутствие данных.
+          minItems: 5
+          maxItems: 5
+          items: {type: integer, nullable: true, minimum: 0, maximum: 4095}
+        temperature: {type: number, format: double, nullable: true, minimum: -45, maximum: 130, description: Температура воздуха в °C.}
+        humidity: {type: number, format: double, nullable: true, minimum: 0, maximum: 100, description: Относительная влажность воздуха в процентах.}
     Error:
       type: object
       required: [error]

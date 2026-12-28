@@ -25,7 +25,7 @@ def main():
     CREATE ROLE polivalka_api LOGIN PASSWORD '{password}';
     GRANT SELECT, UPDATE ON controller TO polivalka_api;
     GRANT SELECT, INSERT, UPDATE ON commands TO polivalka_api;
-    GRANT SELECT, INSERT ON events TO polivalka_api;
+    GRANT SELECT, INSERT ON events, sensor_readings TO polivalka_api;
     GRANT SELECT, INSERT, DELETE ON outages TO polivalka_api;
     COMMIT;
     """

@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+c++ -std=c++17 tests/readings.cpp -o "$work/readings"
+"$work/readings"
 c++ -std=c++17 tests/link.cpp -o "$work/link"
 c++ -std=c++17 tests/valves.cpp firmware/polivalka/core.cpp -o "$work/valves"
 "$work/link"
@@ -12,7 +14,7 @@ c++ -std=c++17 tests/valves.cpp firmware/polivalka/core.cpp -o "$work/valves"
 # Never copy developer credentials, build caches or a live binary into CI artifacts.
 sketch="$work/polivalka"
 mkdir "$sketch"
-cp firmware/polivalka/{polivalka.ino,build_opt.h,settings.h,secrets.example.h,core.cpp,core.h,link.h,hardware.h,transport.cpp,transport.h} "$sketch/"
+cp firmware/polivalka/{polivalka.ino,build_opt.h,settings.h,secrets.example.h,core.cpp,core.h,link.h,hardware.h,transport.cpp,transport.h,sensors.cpp,sensors.h,readings.h} "$sketch/"
 tar -czf "$work/polivalka-source.tar.gz" -C "$work" polivalka
 for dry in 1 0; do
   sed "s/^#define WATERING_DRY_RUN 1$/#define WATERING_DRY_RUN $dry/" \

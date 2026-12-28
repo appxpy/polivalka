@@ -47,7 +47,7 @@ func database(t *testing.T) *pgxpool.Pool {
 		}
 		sql(string(ddl))
 	}
-	sql("TRUNCATE controller,commands,events,outages,panel.sessions,panel.owner; INSERT INTO controller(id) VALUES(1)")
+	sql("TRUNCATE sensor_readings,controller,commands,events,outages,panel.sessions,panel.owner; INSERT INTO controller(id) VALUES(1)")
 	return db
 }
 
@@ -113,6 +113,7 @@ func TestPanelAndDevice(t *testing.T) {
 	call("web/", "", "missing", "", 404)
 	call("web/system", "", "", "", 200)
 	call("web/api/state", "", "", "", 401)
+	call("web/api/readings?minutes=60", "", "", "", 401)
 	call("web/api/state", keys.Panel, "", "", 401)
 	call("state", token, "", "", 401)
 	call("web/api/login", token+"x", origin, "", 401)
@@ -134,6 +135,11 @@ func TestPanelAndDevice(t *testing.T) {
 	if !strings.Contains(uptime, `"since":null`) || !strings.Contains(uptime, `"gaps":[]`) {
 		t.Fatal(uptime)
 	}
+	empty, _ := call("web/api/readings?minutes=60", cookie, "", "", 200)
+	if !strings.Contains(empty, `"readings":[]`) || !strings.Contains(empty, `"since":null`) {
+		t.Fatal(empty)
+	}
+	call("web/api/readings?minutes=44641", cookie, "", "", 400)
 	call("web/api/logout", cookie, origin, "", 204)
 	call("web/api/state", cookie, "", "", 401)
 	call("commands", keys.Panel, "", `{"id":"bad","channel":0,"type":"timed","value":301}`, 400)
@@ -177,6 +183,33 @@ func TestPanelAndDevice(t *testing.T) {
 		}
 	}
 	sync(snapshot, "", "")
+	minute := time.Now().UnixMilli()/60000*60000 - 60000
+	sendSample := func(at int64, adc int, weather string) {
+		raw := fmt.Sprintf(`{"snapshot":%s,"reading":{"at":%d,"soil":[%d,null,null,null,null],%s}}`, snapshot, at, adc, weather)
+		var ack struct {
+			Sensors    bool
+			RecordedAt int64
+		}
+		msg := exchange(raw)
+		if err := json.Unmarshal([]byte(msg), &ack); err != nil || !ack.Sensors || ack.RecordedAt != at {
+			t.Fatal(msg, err)
+		}
+	}
+	const air = `"temperature":25.37,"humidity":32.04`
+	sendSample(minute, 2256, air)
+	sendSample(minute, 2555, air)
+	sendSample(minute-120000, 2412, `"temperature":null,"humidity":null`)
+	samples, _ := call("web/api/readings?minutes=60", token, "", "", 200)
+	if !strings.Contains(samples, `"soil":[2256,null,null,null,null]`) || strings.Contains(samples, "[2555") ||
+		!strings.Contains(samples, `"temperature":null`) || !strings.Contains(samples, `"humidity":32.04`) ||
+		strings.Index(samples, "[2412") >= strings.Index(samples, "[2256") || !strings.Contains(samples, "[2412") ||
+		strings.Count(samples, `"at":`) != 2 {
+		t.Fatal(samples)
+	}
+	page, _ := call(fmt.Sprintf("readings?minutes=1&end=%d", minute-120000), keys.Panel, "", "", 200)
+	if !strings.Contains(page, "[2412") || strings.Contains(page, "[2256") {
+		t.Fatal(page)
+	}
 	call("web/api/commands", token, origin, timed, 202)
 	call("commands", keys.Panel, "", timed, 409)
 	sync(snapshot, "", "water")
