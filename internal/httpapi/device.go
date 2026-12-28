@@ -109,13 +109,18 @@ func (d *device) exchange(parent context.Context, ws *websocket.Conn) bool {
 	reply, err := json.Marshal(struct {
 		Command       json.RawMessage `json:"command"`
 		Sensors       bool            `json:"sensors"`
+		Firmware      bool            `json:"firmware"`
 		SampleSeconds int             `json:"sampleSeconds"`
 		RecordedAt    int64           `json:"recordedAt,omitempty"`
-	}{cmd, true, 10, recordedAt})
+	}{cmd, true, true, 10, recordedAt})
 	return err == nil && ws.Write(ctx, websocket.MessageText, reply) == nil
 }
 
 func validSnapshot(s api.Snapshot) bool {
+	if s.Device.OtaTarget.IsSet() && (!s.Device.FirmwareVersion.IsSet() ||
+		s.Device.Phase != "idle" || s.Device.Pump || s.Device.Queued != 0) {
+		return false
+	}
 	var channels [5]bool
 	for _, ch := range s.Channels {
 		if channels[ch.ID] || !watering.ValidName(ch.Name) {

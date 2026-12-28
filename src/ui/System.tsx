@@ -4,7 +4,7 @@ import { Activity, Cpu, Droplets, Timer } from "lucide-react";
 import type { State } from "../../shared/api";
 import { LinkContext, linkLabel, type PanelState } from "../link";
 import { letters } from "../format";
-import { Uptime } from "./Uptime";
+import { Firmware, Uptime } from "./Uptime";
 
 const Rig = lazy(() => import("./Rig"));
 
@@ -55,6 +55,7 @@ export function LinkStatus({
           Пинг {s.device.pingMs == null ? "—" : s.device.pingMs + " мс"}
         </span>
       </div>
+      {s.device.otaTarget && <Firmware state={s} />}
       <div className="pv-beat">
         Хартбит ·{" "}
         {s.lastSeen
@@ -171,7 +172,7 @@ export function System({
                   {signal
                     ? action
                     : p && !p.available
-                      ? "Канал отключён"
+                      ? "Привод отключён"
                       : "Нет данных"}
                 </div>
                 <div>
@@ -195,7 +196,7 @@ export function System({
           нет. При отключении сигнала последняя команда остаётся на экране до
           перезапуска.
         </p>
-        {open && <Uptime offset={d.utcOffset} demo={demo} />}{" "}
+        {open && <Uptime state={s} demo={demo} />}{" "}
       </dialog>
     </section>
   );

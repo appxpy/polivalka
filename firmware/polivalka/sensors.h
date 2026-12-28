@@ -1,8 +1,10 @@
 #pragma once
 #include <ArduinoJson.h>
+#include <cstdint>
 
 namespace watering {
-void startSensors();
+using SoilMaskProvider = uint8_t (*)();
+void startSensors(SoilMaskProvider configuredInputs);
 void addReading(JsonDocument& packet);
 void confirmReading(JsonDocument& reply);
 }  // namespace watering

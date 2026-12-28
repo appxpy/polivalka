@@ -13,6 +13,14 @@ struct Reading {
   int16_t soil[5] = {-1, -1, -1, -1, -1};
   int16_t temperature = 0, humidity = -1;  // hundredths. Negative humidity means no valid frame.
   int64_t at() const { return int64_t(slot) * sampleSeconds * 1000; }
+
+  template <typename Read> void sampleSoil(uint8_t mask, Read read) {
+    unsigned i = 0;
+    for (auto& value : soil) {
+      value = (mask & (1u << i)) ? read(i) : -1;
+      ++i;
+    }
+  }
 };
 
 inline bool validWord(const uint8_t* p) {

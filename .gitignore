@@ -18,3 +18,4 @@ __pycache__/
 *.pem
 *.key
 secrets.h.*
+ota_credentials.h

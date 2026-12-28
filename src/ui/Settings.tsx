@@ -35,7 +35,7 @@ export function Settings({
             <>
               <p>
                 {plant.name} · канал {letter(id)}
-                {!plant.available ? " · недоступен" : ""}
+                {!plant.available ? " · полив недоступен" : ""}
               </p>
               <div className="pv-row">
                 <button
@@ -134,7 +134,7 @@ export function Settings({
           )}
         </article>
       </div>
-      <Uptime offset={d.utcOffset} demo={demo} />
+      <Uptime state={s} demo={demo} />
       <Logs s={s} />
     </section>
   );

@@ -27,6 +27,7 @@ type Channel struct {
 type Rule struct{ ID, Channel, ML int }
 type Draft struct{ OpenUs, ClosedUs int }
 type Device struct {
+	OtaTarget                   string
 	Phase, Mode                 string
 	ActiveChannel               *int
 	Draft                       *Draft
@@ -92,6 +93,9 @@ func (d Device) tune(c Command) string {
 // Refusal returns the reason a structurally valid command cannot run now.
 func (s Snapshot) Refusal(c Command) string {
 	d := s.Device
+	if d.OtaTarget != "" && c.Type != "stop" {
+		return "Идёт обновление прошивки"
+	}
 	idle := ""
 	if d.Phase != "idle" || d.Pump || d.Queued > 0 {
 		idle = "Дождись освобождения контроллера"

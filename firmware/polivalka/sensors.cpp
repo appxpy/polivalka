@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <algorithm>
+#include <iterator>
 #include <esp_adc/adc_oneshot.h>
 #include "settings.h"
 #include "readings.h"
@@ -16,22 +17,23 @@ adc_oneshot_unit_handle_t adc = nullptr;
 ReadingBuffer<queueCapacity> pending;
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 bool serverReady = false;
+SoilMaskProvider soilMask;
 
-void setupSoil() {
+uint8_t setupSoil() {
   adc_oneshot_unit_init_cfg_t unit{};
   unit.unit_id = ADC_UNIT_1;
-  if (adc_oneshot_new_unit(&unit, &adc) != ESP_OK) return;
+  if (adc_oneshot_new_unit(&unit, &adc) != ESP_OK) return 0;
   adc_oneshot_chan_cfg_t config{};
   config.bitwidth = ADC_BITWIDTH_12;
   config.atten = ADC_ATTEN_DB_12;
-  for (int i = 0; i < 5; ++i)
-    if (SOIL_SENSOR_MASK & (1 << i)) {
-      if (adc_oneshot_config_channel(adc, channels[i], &config) != ESP_OK) {
-        adc_oneshot_del_unit(adc);
-        adc = nullptr;
-        return;
-      }
-    }
+  uint8_t ready = 0;
+  for (unsigned i = 0; i < std::size(channels); ++i) {
+    if (adc_oneshot_config_channel(adc, channels[i], &config) == ESP_OK)
+      ready |= 1u << i;
+    else
+      Serial.printf("ADC_%c unavailable\n", 'A' + i);
+  }
+  return ready;
 }
 
 int16_t readSoil(adc_channel_t ch) {
@@ -60,7 +62,7 @@ bool readAir(Reading& r) {
 }
 
 void sampleTask(void*) {
-  setupSoil();
+  const uint8_t ready = setupSoil();
   bool bus = false;
   uint32_t last = 0;
   for (;;) {
@@ -76,13 +78,15 @@ void sampleTask(void*) {
         delay(30);
         readAir(r);
       }
-      for (int i = 0; i < 5; ++i)
-        if (SOIL_SENSOR_MASK & (1 << i)) r.soil[i] = readSoil(channels[i]);
+      // Take one snapshot and release the controller mutex before the ADC delays.
+      const uint8_t active = ready & soilMask();
+      r.sampleSoil(active, [](unsigned i) { return readSoil(channels[i]); });
       portENTER_CRITICAL(&lock);
       pending.push(r);
       portEXIT_CRITICAL(&lock);
-      Serial.printf("Sample %lu ADC_A=%d T_centi=%d RH_centi=%d\n",
-                    (unsigned long)last, r.soil[0], r.temperature, r.humidity);
+      Serial.printf("Sample %lu ADC_A=%d B=%d C=%d D=%d E=%d T_centi=%d RH_centi=%d\n",
+                    (unsigned long)last, r.soil[0], r.soil[1], r.soil[2], r.soil[3], r.soil[4],
+                    r.temperature, r.humidity);
     }
     delay(250);
   }
@@ -90,8 +94,9 @@ void sampleTask(void*) {
 }  // namespace
 #endif
 
-void startSensors() {
+void startSensors(SoilMaskProvider configuredInputs) {
 #if !WATERING_DRY_RUN
+  soilMask = configuredInputs;
   if (xTaskCreatePinnedToCore(sampleTask, "sensors", 5120, nullptr, 1, nullptr, 1) != pdPASS)
     Serial.println("Sensors unavailable: cannot start task");
 #endif

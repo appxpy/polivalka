@@ -10,6 +10,8 @@
 #include "hardware.h"
 #include "transport.h"
 #include "sensors.h"
+#include "ota.h"
+#include "version.h"
 #include "settings.h"
 using namespace watering;
 SET_LOOP_TASK_STACK_SIZE(24576);
@@ -24,8 +26,23 @@ struct Guard {
 };
 uint32_t measured = 0;
 String resultId, resultText;
-bool resultOK = false;
+bool resultOK = false, supportsFirmware = false;
 uint32_t lastGood = 0, pingMs = 0;
+#if POLIVALKA_OTA
+bool flashing = false, trial = false;
+namespace watering {
+bool reserveUpdate() {
+  Guard g;
+  if (flashing || trial || !storage.healthy || !otaIdle(*engine)) return false;
+  flashing = true;
+  return true;
+}
+void releaseUpdate() {
+  Guard g;
+  flashing = false;
+}
+}  // namespace watering
+#endif
 struct Item {
   int64_t at;
   int channel;
@@ -47,7 +64,11 @@ void control(void*) {
       auto& e = *engine;
       if (e.pumpActive() && e.active().mode == Mode::Measure && millis() - lastGood > 10000)
         e.stop("Связь потеряна");
-      e.tick(millis(), time(nullptr));
+#if POLIVALKA_OTA
+      if (trial && millis() > 120000) rollbackBoot();
+      if (!flashing && !trial)
+#endif
+        e.tick(millis(), time(nullptr));
       while (auto n = e.notice()) {
         const Job& j = e.active();
         unsigned ml = (j.mode == Mode::Volume && n->text.rfind("Полив завершён:", 0) == 0) ? j.ml : 0;
@@ -63,6 +84,12 @@ void snapshot(JsonObject s) {
   auto& e = *engine;
   const Config& c = e.config();
   auto d = s["device"].to<JsonObject>();
+  if (supportsFirmware) {
+    d["firmwareVersion"] = POLIVALKA_VERSION;
+#if POLIVALKA_OTA
+    if (*updateTarget()) d["otaTarget"] = updateTarget();
+#endif
+  }
   const char* phases[] = {"idle",     "preparing", "opening", "pumping",
                           "draining", "releasing", "fault",   "tuning"};
   const char* modes[] = {"volume", "timed", "measure", "valveTest"};
@@ -154,6 +181,9 @@ bool applyCommand(JsonObjectConst cmd) {
     measured = 0;
     return e.commit(c);
   }
+#if POLIVALKA_OTA
+  if (flashing || trial) return false;
+#endif
   if (e.faulted()) return false;
   if (is("resume")) {
     c.paused = false;
@@ -245,6 +275,13 @@ void setup() {
   bool ready = outputs.begin();
   Config c = defaults();
   bool stored = storage.load(c);
+#if POLIVALKA_OTA
+  trial = trialBoot();
+  if (trial && (!ready || !stored || !valid(c))) {
+    rollbackBoot();
+    abort();
+  }
+#endif
   // Do not start inherited Telegram schedules before the owner reviews them.
   if (stored && storage.firstWebBoot()) {
     for (const auto& rule : c.rules)
@@ -265,10 +302,22 @@ void setup() {
   }
   if (xTaskCreatePinnedToCore(control, "control", 12288, nullptr, 3, nullptr, 1) != pdPASS) abort();
   startNetwork();
-  startSensors();
+  startSensors([] {
+    Guard g;
+    return engine->config().soilMask();
+  });
 }
 void loop() {
   if (!networkReady()) return;
+#if POLIVALKA_OTA
+  static bool listening = false;
+  static uint32_t attempted = 0;
+  if (!listening && (!attempted || millis() - attempted >= 15000)) {
+    attempted = millis();
+    listening = startUpdateServer();
+  }
+  if (listening) checkUpdateRequest();
+#endif
   JsonDocument packet;
   int64_t through = 0;
   {
@@ -286,7 +335,12 @@ void loop() {
   serializeJson(packet, data);
   // Only LinkRecovery handles Wi-Fi loss. A failed WSS exchange may belong
   // to the previous association, even if a new IP has already arrived.
-  if (!connectSocket()) return;
+  if (!connectSocket()) {
+#if POLIVALKA_OTA
+    servePendingUpdate();
+#endif
+    return;
+  }
   const auto sent = millis();
   String body;
   JsonDocument reply;
@@ -299,11 +353,18 @@ void loop() {
   if (!success || elapsed > 500 || exchanges++ % 15 == 0)
     Serial.printf("WSS valid=%d total=%lu ms RSSI=%d\n", success, (unsigned long)elapsed,
                   int(WiFi.RSSI()));
+  supportsFirmware = success && (reply["firmware"] | false);
   if (!success) closeSocket();
   bool fast = false;
   if (success) {
     confirmReading(reply);
     Guard g;
+#if POLIVALKA_OTA
+    if (trial && listening && !engine->faulted() && confirmBoot()) {
+      trial = false;
+      Serial.println("OTA confirmed");
+    }
+#endif
     lastGood = millis();
     pingMs = elapsed;
     while (!events.empty() && events.front().at <= through) events.pop_front();
@@ -324,5 +385,8 @@ void loop() {
     }
     fast = engine->phase() != Phase::Idle || resultId.length();
   }
+#if POLIVALKA_OTA
+  servePendingUpdate();
+#endif
   delay(!success ? 500 : fast ? 200 : 850);
 }

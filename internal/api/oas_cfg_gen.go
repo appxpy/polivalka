@@ -12,7 +12,8 @@ import (
 )
 
 var regexMap = map[string]ogenregex.Regexp{
-	"^[A-Za-z0-9_-]{1,64}$": ogenregex.MustCompile("^[A-Za-z0-9_-]{1,64}$"),
+	"^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$": ogenregex.MustCompile("^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"),
+	"^[A-Za-z0-9_-]{1,64}$":                  ogenregex.MustCompile("^[A-Za-z0-9_-]{1,64}$"),
 }
 
 type (

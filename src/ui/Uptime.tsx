@@ -1,5 +1,12 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  LoaderCircle,
+  CircleAlert,
+} from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
+import type { PanelState } from "../link";
 import { calendar, dayMs, type UptimeData } from "../uptime";
 import "./uptime.css";
 
@@ -35,7 +42,44 @@ function ratio(ms: number, down: number) {
     }) + "%"
   );
 }
-export function Uptime({ offset, demo }: { offset: number; demo: boolean }) {
+export function Firmware({ state }: { state: PanelState }) {
+  const { firmwareVersion, otaTarget } = state.device;
+  const deadline = (state.lastSeen ?? 0) - (state.clockOffset ?? 0) + 300000;
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    if (!otaTarget || deadline <= Date.now()) return;
+    const timer = setTimeout(
+      () => refresh((n) => n + 1),
+      deadline - Date.now() + 50,
+    );
+    return () => clearTimeout(timer);
+  }, [deadline, otaTarget]);
+  const late = !!otaTarget && deadline <= Date.now();
+  const Icon = late ? CircleAlert : otaTarget ? LoaderCircle : Cpu;
+  return (
+    <div
+      className="pv-firmware"
+      role="status"
+      data-state={late ? "late" : otaTarget ? "updating" : "idle"}
+    >
+      <Icon size={16} aria-hidden="true" />
+      <span>
+        {late
+          ? "OTA не подтверждено"
+          : otaTarget
+            ? "Обновление OTA"
+            : "Прошивка"}
+      </span>
+      <b>
+        {firmwareVersion ? "v" + firmwareVersion : "—"}
+        {otaTarget && <> → v{otaTarget}</>}
+      </b>
+    </div>
+  );
+}
+
+export function Uptime({ state, demo }: { state: PanelState; demo: boolean }) {
+  const offset = state.device.utcOffset;
   const [data, set] = useState<UptimeData | null>(null);
   const [failed, error] = useState(false);
   const [selected, select] = useState<number | null>(null);
@@ -77,6 +121,7 @@ export function Uptime({ offset, demo }: { offset: number; demo: boolean }) {
   if (!model || !data)
     return (
       <section className="uptime">
+        <Firmware state={state} />
         {failed
           ? "История связи временно недоступна"
           : "Загрузка истории связи…"}
@@ -99,6 +144,7 @@ export function Uptime({ offset, demo }: { offset: number; demo: boolean }) {
         <div>
           Обрывы <b>{observed ? count : "—"}</b>
         </div>
+        <Firmware state={state} />
       </div>
       <div className="up-chart">
         {days.map((d) => {

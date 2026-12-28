@@ -430,6 +430,8 @@ type Days int
 
 // Ref: #/components/schemas/Device
 type Device struct {
+	FirmwareVersion OptFirmwareVersion `json:"firmwareVersion"`
+	OtaTarget       OptFirmwareVersion `json:"otaTarget"`
 	// Длительность предыдущего успешного обмена ESP32 с API в
 	// мс.
 	PingMs OptInt `json:"pingMs"`
@@ -459,6 +461,16 @@ type Device struct {
 	RemainingMs NilInt `json:"remainingMs"`
 	// Время успешного ручного замера до сохранения.
 	MeasuredMs NilInt `json:"measuredMs"`
+}
+
+// GetFirmwareVersion returns the value of FirmwareVersion.
+func (s *Device) GetFirmwareVersion() OptFirmwareVersion {
+	return s.FirmwareVersion
+}
+
+// GetOtaTarget returns the value of OtaTarget.
+func (s *Device) GetOtaTarget() OptFirmwareVersion {
+	return s.OtaTarget
 }
 
 // GetPingMs returns the value of PingMs.
@@ -544,6 +556,16 @@ func (s *Device) GetRemainingMs() NilInt {
 // GetMeasuredMs returns the value of MeasuredMs.
 func (s *Device) GetMeasuredMs() NilInt {
 	return s.MeasuredMs
+}
+
+// SetFirmwareVersion sets the value of FirmwareVersion.
+func (s *Device) SetFirmwareVersion(val OptFirmwareVersion) {
+	s.FirmwareVersion = val
+}
+
+// SetOtaTarget sets the value of OtaTarget.
+func (s *Device) SetOtaTarget(val OptFirmwareVersion) {
+	s.OtaTarget = val
 }
 
 // SetPingMs sets the value of PingMs.
@@ -958,6 +980,8 @@ func (s *Event) SetText(val string) {
 func (s *Event) SetMl(val OptInt) {
 	s.Ml = val
 }
+
+type FirmwareVersion string
 
 type GetReadingsOK struct {
 	Now      int64     `json:"now"`
@@ -1585,6 +1609,52 @@ func (o OptDeviceDraft) Get() (v DeviceDraft, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDeviceDraft) Or(d DeviceDraft) DeviceDraft {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFirmwareVersion returns new OptFirmwareVersion with value set to v.
+func NewOptFirmwareVersion(v FirmwareVersion) OptFirmwareVersion {
+	return OptFirmwareVersion{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFirmwareVersion is optional FirmwareVersion.
+type OptFirmwareVersion struct {
+	Value FirmwareVersion
+	Set   bool
+}
+
+// IsSet returns true if OptFirmwareVersion was set.
+func (o OptFirmwareVersion) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptFirmwareVersion) Reset() {
+	var v FirmwareVersion
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFirmwareVersion) SetTo(v FirmwareVersion) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFirmwareVersion) Get() (v FirmwareVersion, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFirmwareVersion) Or(d FirmwareVersion) FirmwareVersion {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -2716,6 +2786,8 @@ func (*SubmitCommandConflict) submitCommandRes() {}
 type SyncDeviceOK struct {
 	// Сервер поддерживает приём показаний.
 	Sensors OptBool `json:"sensors"`
+	// Сервер поддерживает версию прошивки и статус OTA.
+	Firmware OptBool `json:"firmware"`
 	// Минимальный поддерживаемый шаг в секундах.
 	SampleSeconds OptInt `json:"sampleSeconds"`
 	// Подтверждение сохранённого замера.
@@ -2726,6 +2798,11 @@ type SyncDeviceOK struct {
 // GetSensors returns the value of Sensors.
 func (s *SyncDeviceOK) GetSensors() OptBool {
 	return s.Sensors
+}
+
+// GetFirmware returns the value of Firmware.
+func (s *SyncDeviceOK) GetFirmware() OptBool {
+	return s.Firmware
 }
 
 // GetSampleSeconds returns the value of SampleSeconds.
@@ -2746,6 +2823,11 @@ func (s *SyncDeviceOK) GetCommand() NilCommand {
 // SetSensors sets the value of Sensors.
 func (s *SyncDeviceOK) SetSensors(val OptBool) {
 	s.Sensors = val
+}
+
+// SetFirmware sets the value of Firmware.
+func (s *SyncDeviceOK) SetFirmware(val OptBool) {
+	s.Firmware = val
 }
 
 // SetSampleSeconds sets the value of SampleSeconds.

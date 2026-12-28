@@ -70,7 +70,10 @@ export const resultSchema = z.strictObject({
   message: z.string(),
 });
 
+const firmware = z.string().regex(/^\d{1,4}\.\d{1,4}\.\d{1,4}$/);
 const deviceSchema = z.strictObject({
+  firmwareVersion: firmware.optional(),
+  otaTarget: firmware.optional(),
   pingMs: z.int().nonnegative().optional(),
   servos: z
     .array(
@@ -147,6 +150,7 @@ export type State = Snapshot & {
 // Worker checks the last snapshot. The controller must recheck its live state before acting.
 export function commandError(c: Command, s: Snapshot): string | null {
   const d = s.device;
+  if (d.otaTarget && c.type !== "stop") return "Идёт обновление прошивки";
   const selected = s.channels.find((p) => p.id === c.channel);
   const busy = d.phase !== "idle" || d.pump || d.queued > 0;
   const idleOnly = busy ? "Дождись освобождения контроллера" : null;

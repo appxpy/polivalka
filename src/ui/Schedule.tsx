@@ -47,7 +47,7 @@ export function Schedule({ controller }: { controller: Controller }) {
               {d.paused
                 ? "На паузе"
                 : !plant.available
-                  ? "Канал недоступен"
+                  ? "Полив недоступен"
                   : !d.clock
                     ? "Ожидание времени"
                     : d.empty
@@ -78,7 +78,7 @@ export function Schedule({ controller }: { controller: Controller }) {
       {!d.clock && (
         <p>Часы не синхронизированы. Расписание ждёт точного времени.</p>
       )}
-      {!plant.available && <p>Канал недоступен.</p>}
+      {!plant.available && <p>Полив недоступен.</p>}
       {!maxMl && <p>Для расписания сначала измерь расход.</p>}
       {!rules.length && <p>У этого растения пока нет поливов по расписанию.</p>}
       {rules.map((r) => (

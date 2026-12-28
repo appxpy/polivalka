@@ -187,7 +187,7 @@ export function Overview({
       : d.phase === "fault"
         ? "Ошибка контроллера"
         : !plant.available
-          ? "Канал недоступен"
+          ? "Полив недоступен"
           : d.paused
             ? "На паузе"
             : d.empty

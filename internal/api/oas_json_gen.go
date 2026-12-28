@@ -595,6 +595,18 @@ func (s *Device) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *Device) encodeFields(e *jx.Encoder) {
 	{
+		if s.FirmwareVersion.Set {
+			e.FieldStart("firmwareVersion")
+			s.FirmwareVersion.Encode(e)
+		}
+	}
+	{
+		if s.OtaTarget.Set {
+			e.FieldStart("otaTarget")
+			s.OtaTarget.Encode(e)
+		}
+	}
+	{
 		if s.PingMs.Set {
 			e.FieldStart("pingMs")
 			s.PingMs.Encode(e)
@@ -674,24 +686,26 @@ func (s *Device) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfDevice = [17]string{
-	0:  "pingMs",
-	1:  "servos",
-	2:  "phase",
-	3:  "mode",
-	4:  "activeChannel",
-	5:  "draft",
-	6:  "pump",
-	7:  "paused",
-	8:  "empty",
-	9:  "manualEmpty",
-	10: "sensor",
-	11: "clock",
-	12: "utcOffset",
-	13: "queued",
-	14: "msPerMl",
-	15: "remainingMs",
-	16: "measuredMs",
+var jsonFieldsNameOfDevice = [19]string{
+	0:  "firmwareVersion",
+	1:  "otaTarget",
+	2:  "pingMs",
+	3:  "servos",
+	4:  "phase",
+	5:  "mode",
+	6:  "activeChannel",
+	7:  "draft",
+	8:  "pump",
+	9:  "paused",
+	10: "empty",
+	11: "manualEmpty",
+	12: "sensor",
+	13: "clock",
+	14: "utcOffset",
+	15: "queued",
+	16: "msPerMl",
+	17: "remainingMs",
+	18: "measuredMs",
 }
 
 // Decode decodes Device from json.
@@ -703,6 +717,26 @@ func (s *Device) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "firmwareVersion":
+			if err := func() error {
+				s.FirmwareVersion.Reset()
+				if err := s.FirmwareVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"firmwareVersion\"")
+			}
+		case "otaTarget":
+			if err := func() error {
+				s.OtaTarget.Reset()
+				if err := s.OtaTarget.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"otaTarget\"")
+			}
 		case "pingMs":
 			if err := func() error {
 				s.PingMs.Reset()
@@ -731,7 +765,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"servos\"")
 			}
 		case "phase":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Phase.Decode(d); err != nil {
 					return err
@@ -741,7 +775,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"phase\"")
 			}
 		case "mode":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Mode.Decode(d); err != nil {
 					return err
@@ -751,7 +785,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"mode\"")
 			}
 		case "activeChannel":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.ActiveChannel.Decode(d); err != nil {
 					return err
@@ -771,7 +805,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"draft\"")
 			}
 		case "pump":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Bool()
 				s.Pump = bool(v)
@@ -783,7 +817,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pump\"")
 			}
 		case "paused":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Bool()
 				s.Paused = bool(v)
@@ -795,7 +829,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"paused\"")
 			}
 		case "empty":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Bool()
 				s.Empty = bool(v)
@@ -807,7 +841,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"empty\"")
 			}
 		case "manualEmpty":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.ManualEmpty = bool(v)
@@ -819,7 +853,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"manualEmpty\"")
 			}
 		case "sensor":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Bool()
 				s.Sensor = bool(v)
@@ -831,7 +865,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"sensor\"")
 			}
 		case "clock":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				v, err := d.Bool()
 				s.Clock = bool(v)
@@ -843,7 +877,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"clock\"")
 			}
 		case "utcOffset":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.UtcOffset.Decode(d); err != nil {
 					return err
@@ -853,7 +887,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"utcOffset\"")
 			}
 		case "queued":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.Queued = int(v)
@@ -865,7 +899,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"queued\"")
 			}
 		case "msPerMl":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				if err := s.MsPerMl.Decode(d); err != nil {
 					return err
@@ -875,7 +909,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"msPerMl\"")
 			}
 		case "remainingMs":
-			requiredBitSet[1] |= 1 << 7
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				if err := s.RemainingMs.Decode(d); err != nil {
 					return err
@@ -885,7 +919,7 @@ func (s *Device) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"remainingMs\"")
 			}
 		case "measuredMs":
-			requiredBitSet[2] |= 1 << 0
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				if err := s.MeasuredMs.Decode(d); err != nil {
 					return err
@@ -904,9 +938,9 @@ func (s *Device) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b11011100,
+		0b01110000,
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -1560,6 +1594,46 @@ func (s *Event) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *Event) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FirmwareVersion as json.
+func (s FirmwareVersion) Encode(e *jx.Encoder) {
+	unwrapped := string(s)
+
+	e.Str(unwrapped)
+}
+
+// Decode decodes FirmwareVersion from json.
+func (s *FirmwareVersion) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FirmwareVersion to nil")
+	}
+	var unwrapped string
+	if err := func() error {
+		v, err := d.Str()
+		unwrapped = string(v)
+		if err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return errors.Wrap(err, "alias")
+	}
+	*s = FirmwareVersion(unwrapped)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FirmwareVersion) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FirmwareVersion) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -2533,6 +2607,39 @@ func (s OptDeviceDraft) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptDeviceDraft) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FirmwareVersion as json.
+func (o OptFirmwareVersion) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FirmwareVersion from json.
+func (o *OptFirmwareVersion) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptFirmwareVersion to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptFirmwareVersion) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptFirmwareVersion) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -4861,6 +4968,12 @@ func (s *SyncDeviceOK) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Firmware.Set {
+			e.FieldStart("firmware")
+			s.Firmware.Encode(e)
+		}
+	}
+	{
 		if s.SampleSeconds.Set {
 			e.FieldStart("sampleSeconds")
 			s.SampleSeconds.Encode(e)
@@ -4878,11 +4991,12 @@ func (s *SyncDeviceOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSyncDeviceOK = [4]string{
+var jsonFieldsNameOfSyncDeviceOK = [5]string{
 	0: "sensors",
-	1: "sampleSeconds",
-	2: "recordedAt",
-	3: "command",
+	1: "firmware",
+	2: "sampleSeconds",
+	3: "recordedAt",
+	4: "command",
 }
 
 // Decode decodes SyncDeviceOK from json.
@@ -4903,6 +5017,16 @@ func (s *SyncDeviceOK) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"sensors\"")
+			}
+		case "firmware":
+			if err := func() error {
+				s.Firmware.Reset()
+				if err := s.Firmware.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"firmware\"")
 			}
 		case "sampleSeconds":
 			if err := func() error {
@@ -4925,7 +5049,7 @@ func (s *SyncDeviceOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"recordedAt\"")
 			}
 		case "command":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Command.Decode(d); err != nil {
 					return err
@@ -4944,7 +5068,7 @@ func (s *SyncDeviceOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001000,
+		0b00010000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

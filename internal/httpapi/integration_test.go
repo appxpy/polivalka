@@ -183,6 +183,14 @@ func TestPanelAndDevice(t *testing.T) {
 		}
 	}
 	sync(snapshot, "", "")
+	installing := strings.Replace(snapshot, `"device":{`, `"device":{"firmwareVersion":"1.0.0","otaTarget":"1.0.1",`, 1)
+	sync(installing, "", "")
+	otaState, _ := call("web/api/state", token, "", "", 200)
+	if !strings.Contains(otaState, `"firmwareVersion":"1.0.0"`) || !strings.Contains(otaState, `"otaTarget":"1.0.1"`) {
+		t.Fatal(otaState)
+	}
+	call("web/api/commands", token, origin, timed, 409)
+	sync(snapshot, "", "")
 	minute := time.Now().UnixMilli()/60000*60000 - 60000
 	sendSample := func(at int64, adc int, weather string) {
 		raw := fmt.Sprintf(`{"snapshot":%s,"reading":{"at":%d,"soil":[%d,null,null,null,null],%s}}`, snapshot, at, adc, weather)

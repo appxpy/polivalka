@@ -1,4 +1,6 @@
 #include "../firmware/polivalka/core.h"
+#include "../firmware/polivalka/readings.h"
+#include "../firmware/polivalka/ota.h"
 #include <cassert>
 using namespace watering;
 
@@ -40,6 +42,65 @@ void storageRoundTrip() {
   assert(!decode(bytes, restored));
 }
 
+void soilFollowsPlants() {
+  Rig rig;
+  Config c = defaults();
+  c.calibrated = true;
+  Engine e(rig, rig, c, 1, true);
+  e.boot();
+  assert(e.config().soilMask() == 1);
+
+  // A single valve on A must not prevent sensing B, or allow watering B.
+  c.plants[1].configured = true;
+  c.plants[1].closed = 1920;
+  assert(e.commit(c));
+  assert(e.config().soilMask() == 3);
+  assert(e.available(0) && !e.available(1));
+  assert(!e.water(2, 6) && !e.beginTune(2, 0));
+  assert(!rig.running && !e.queued() && rig.disabled);
+
+  Config restored;
+  assert(decode(encode(e.config()), restored));
+  assert(restored.soilMask() == 3);
+
+  // Exercise add/remove, including sparse channels, without restarting the engine.
+  Reading r;
+  for (unsigned mask = 0; mask < (1u << PLANTS); ++mask) {
+    for (unsigned i = 0; i < PLANTS; ++i)
+      c.plants[i] = (mask & (1u << i)) ? restored.plants[0] : Plant{};
+    assert(e.commit(c));
+    unsigned sampled = 0;
+    r.sampleSoil(e.config().soilMask(), [&](unsigned i) {
+      sampled |= 1u << i;
+      return 1700 + int(i);
+    });
+    assert(sampled == mask);
+    for (unsigned i = 0; i < PLANTS; ++i)
+      assert(r.soil[i] == ((mask & (1u << i)) ? 1700 + int(i) : -1));
+  }
+}
+
+void interlockForUpdates() {
+  Rig rig;
+  Config c = defaults();
+  c.calibrated = true;
+  Engine e(rig, rig, c, 1, true);
+  e.boot();
+  assert(otaIdle(e));
+  c.rules[0] = {true, true, 0, 127, 300, 20, -1};
+  assert(e.commit(c) && !otaIdle(e));
+  c.paused = true;
+  assert(e.commit(c) && otaIdle(e));
+  c.paused = false;
+  c.rules[0].enabled = false;
+  assert(e.commit(c) && otaIdle(e));
+  assert(e.beginTune(1, 0) && !otaIdle(e));
+  assert(e.endTune(false, 0) && otaIdle(e));
+  assert(e.water(1, 1) && !otaIdle(e));
+  e.tick(0);
+  assert(!otaIdle(e));
+}
+
 void calibrationLimits(Config c) {
   Rig r;
   Engine e(r, r, c, 5, true);
@@ -75,6 +136,8 @@ void scheduleOnce(Config c) {
 
 int main() {
   storageRoundTrip();
+  soilFollowsPlants();
+  interlockForUpdates();
   Config c = defaults();
   for (auto& p : c.plants) p = c.plants[0];
   calibrationLimits(c);
@@ -91,6 +154,7 @@ int main() {
       continue;
     }
     assert(r.running);
+    assert(!otaIdle(e));
     if (scenario == 1) e.stop();
     if (scenario == 2) e.sensorEmpty(true);
     if (!scenario) e.tick(3500);

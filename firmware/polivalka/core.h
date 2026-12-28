@@ -25,6 +25,14 @@ struct Config {
   int16_t utcOffset = 180;
   bool calibrated = false, paused = false, manualEmpty = false;
   uint32_t lastUpdate = 0;  // Reserved for compatibility with existing NVS records.
+
+  // Soil inputs follow the saved plants, even on channels without a valve.
+  uint8_t soilMask() const {
+    uint8_t mask = 0;
+    for (unsigned i = 0; i < plants.size(); ++i)
+      if (plants[i].configured) mask |= 1u << i;
+    return mask;
+  }
 };
 Config defaults();
 bool valid(const Config&);

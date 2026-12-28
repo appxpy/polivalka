@@ -190,6 +190,7 @@ paths:
                 required: [command]
                 properties:
                   sensors: {type: boolean, description: Сервер поддерживает приём показаний.}
+                  firmware: {type: boolean, description: Сервер поддерживает версию прошивки и статус OTA.}
                   sampleSeconds: {type: integer, description: Минимальный поддерживаемый шаг в секундах.}
                   recordedAt: {type: integer, format: int64, description: Подтверждение сохранённого замера.}
                   command: {$ref: '#/components/schemas/NullableCommand'}
@@ -282,11 +283,18 @@ components:
         history:
           type: array
           items: {$ref: '#/components/schemas/Event'}
+    FirmwareVersion:
+      type: string
+      pattern: '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'
+      maxLength: 14
+      description: Версия программы ESP32.
     Device:
       type: object
       additionalProperties: false
       required: [phase, activeChannel, mode, pump, paused, empty, manualEmpty, sensor, clock, utcOffset, queued, msPerMl, remainingMs, measuredMs]
       properties:
+        firmwareVersion: {$ref: '#/components/schemas/FirmwareVersion'}
+        otaTarget: {$ref: '#/components/schemas/FirmwareVersion'}
         pingMs: {type: integer, minimum: 0, description: Длительность предыдущего успешного обмена ESP32 с API в мс}
         servos:
           type: array

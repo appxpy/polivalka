@@ -49,7 +49,7 @@ export function useController(s: State, send: Send, home: () => void) {
     .filter((r) => r.channel === id)
     .sort((a, b) => a.minute - b.minute);
   const offline = useContext(LinkContext) === "offline";
-  const blocked = offline || !!waiting || !!s.pending;
+  const blocked = offline || !!waiting || !!s.pending || !!d.otaTarget;
   const busy = d.phase !== "idle" || d.queued > 0;
   const running = busy && d.phase !== "fault";
   useLayoutEffect(() => {

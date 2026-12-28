@@ -14,6 +14,7 @@ export function example(): State {
     closedUs: 1920,
   }));
   s.device.pingMs = 82;
+  s.device.firmwareVersion = "1.0.0";
   s.device.servos = s.channels.map((p) => ({ lastUs: p.openUs, pwm: false }));
   s.rules = s.channels.map(({ id }) => ({
     id: id + 1,
