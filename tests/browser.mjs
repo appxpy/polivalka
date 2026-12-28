@@ -179,8 +179,15 @@ try {
     assert.equal(await page.locator(".sn-cross").count(), 3);
     await plot.press("Escape");
     assert.equal(await page.locator(".sn-cross").count(), 0);
+    await plot.press("End");
+    assert.equal(await page.locator(".sn-dot").count(), 3);
+    await soil.locator(".sn-label").click();
+    assert.equal(await page.locator(".sn-dot, .sn-tag, .sn-cross").count(), 0);
     await button("Раньше").click();
     await page.locator(".sn-status").filter({ hasText: "Архив" }).waitFor();
+    assert.equal(await plot.getAttribute("aria-valuemax"), "43199");
+    await plot.press("Home");
+    assert.match(await plot.getAttribute("aria-valuetext"), /Нет данных/);
     await button("К последним").click();
     await button("1 ч").click();
     await page.locator(".sn-log summary").click();

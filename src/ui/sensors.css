@@ -5,6 +5,10 @@
   --gutter: 56px;
   --column: 24%;
   --space: 24px;
+  --missing: rgb(118 120 124 / 15%);
+}
+[data-theme="dark"] .sn {
+  --missing: rgb(170 172 176 / 15%);
 }
 .sn-head,
 .sn-plant,
@@ -145,13 +149,26 @@
   opacity: 0.26;
 }
 .sn-caption {
+  flex-wrap: wrap;
   min-height: 46px;
   gap: 8px;
   margin-top: 8px;
 }
+.sn-gap-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sn-gap-key::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--missing);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
 .sn-caption button,
-.sn-error button,
-.sn-blank button {
+.sn-error button {
   color: var(--rust, #a4380e);
 }
 .sn-tracks {
@@ -258,6 +275,9 @@
   overflow: visible;
   pointer-events: none;
 }
+.sn-gaps {
+  fill: var(--missing);
+}
 .sn-cross,
 .sn-dot,
 .sn-tag,
@@ -315,11 +335,14 @@
   margin-top: 4px;
 }
 .sn-missing {
+  position: relative;
+  grid-column: 2;
   display: grid;
   place-items: center;
-  min-height: 94px;
+  min-height: 116px;
+  background: var(--missing);
   font-size: 0.875rem;
-  color: var(--mute);
+  color: var(--ink);
 }
 .sn-report {
   border-top: 1px solid var(--line);
@@ -373,6 +396,10 @@
 .sn-summary th:first-child {
   width: 36%;
 }
+.sn-summary td small {
+  display: block;
+  white-space: nowrap;
+}
 .sn-summary :is(td, th:not(:first-child)) {
   width: 16%;
 }
@@ -403,10 +430,6 @@
   border-top: 1px solid var(--line);
   padding: 76px 0;
   text-align: center;
-}
-.sn-blank p {
-  margin-top: 14px;
-  color: var(--mute);
 }
 .sn-loading {
   min-height: 340px;
@@ -482,7 +505,7 @@
   .sn-value {
     font-size: 2rem;
   }
-  .sn-ticks:not([data-compact="true"]) span:nth-child(even) {
+  .sn-ticks span:nth-child(even) {
     display: none;
   }
 }
@@ -528,6 +551,13 @@
   .sn-calendar {
     margin-top: 0;
   }
+  .sn-caption {
+    padding-block: 8px;
+  }
+  .sn-gap-key {
+    order: 1;
+    flex-basis: 100%;
+  }
   .sn-track {
     display: block;
     padding: 14px 0 16px;
@@ -570,11 +600,13 @@
     top: 0;
     z-index: 1;
   }
-  .sn-plot {
+  .sn-plot,
+  .sn-missing {
+    min-height: 0;
     height: 78px;
   }
   .sn-missing {
-    min-height: 54px;
+    font-size: 0.8125rem;
   }
   .sn-report {
     padding: 14px 0 0;
@@ -652,7 +684,8 @@
   .sn-frame {
     margin-top: 12px;
   }
-  .sn-plot {
+  .sn-plot,
+  .sn-missing {
     height: clamp(
       44px,
       calc((100svh - 520px - var(--pv-bottom) - var(--pv-top)) / 3),

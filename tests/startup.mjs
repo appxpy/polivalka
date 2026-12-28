@@ -22,11 +22,84 @@ try {
       return time.bottom < dock.top;
     });
     assert(aboveDock, "Shared timeline should fit above the phone dock");
-    await page.locator(".sn-temp .sn-plot").tap();
+    await page.getByRole("button", { name: "1 ч", exact: true }).tap();
+    const plot = page.locator(".sn-temp .sn-plot");
+    const markers = page.locator(".sn-dot, .sn-cross, .sn-tag");
+    assert.equal(await markers.count(), 0);
+    await plot.tap();
+    assert.equal(await page.locator(".sn-dot").count(), 3);
     assert.equal(await page.locator(".sn-cross").count(), 3);
     assert.equal(await page.locator(".sn-tag").count(), 1);
+    await page.locator(".sn-plant .sn-status").tap();
+    assert.equal(await markers.count(), 0);
+    await plot.tap();
     await page.getByRole("button", { name: "К последним" }).tap();
-    assert.equal(await page.locator(".sn-cross").count(), 0);
+    assert.equal(await markers.count(), 0);
+    await page.close();
+  }
+  {
+    const page = await browser.newPage(devices["iPhone 15 Pro"]);
+    page.setDefaultTimeout(6500);
+    const minute = 60000;
+    const now = Math.floor(Date.now() / minute) * minute;
+    const readings = [30, 29, 2, 1, 0].map((ago) => ({
+      at: now - ago * minute,
+      soil: [ago === 1 ? null : 2200, null, null, null, null],
+      temperature: 21,
+      humidity: 40,
+    }));
+    await page.route("**/api/state", (route) =>
+      route.fulfill({
+        json: {
+          ...initial(),
+          channels: [
+            {
+              id: 0,
+              name: "Фикус",
+              available: true,
+              openUs: 1500,
+              closedUs: 1920,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route("**/api/readings?*", (route) =>
+      route.fulfill({
+        json: {
+          now,
+          since: readings[0].at,
+          readings,
+        },
+      }),
+    );
+    await page.goto(
+      new URL("/sensors", process.env.BASE_URL || "http://127.0.0.1:4173").href,
+    );
+    const plot = page.locator(".sn-soil .sn-plot");
+    assert.equal(await plot.getAttribute("aria-valuemax"), "1439");
+    assert.equal(await page.locator(".sn-gaps").count(), 3);
+    const gap = plot.locator(".sn-gaps");
+    const extent = await gap.evaluate((path) => path.getBBox().width);
+    assert(extent > 998 && extent < 1000);
+    const firstX = await plot
+      .locator("path[stroke]")
+      .evaluate((line) => line.getPointAtLength(0).x);
+    assert(Math.abs(firstX - (1000 * (1439 - 30)) / 1439) < 0.01);
+    await plot.tap();
+    assert.equal(await page.locator(".sn-dot").count(), 0);
+    assert.match(await plot.getAttribute("aria-valuetext"), /Нет данных/);
+    await plot.press("End");
+    assert.equal(await page.locator(".sn-dot").count(), 3);
+    await plot.press("ArrowLeft");
+    assert.equal(await plot.locator(".sn-dot").count(), 0);
+    assert.equal(await page.locator(".sn-dot").count(), 2);
+    await page.locator(".sn-soil .sn-label").tap();
+    assert.equal(await page.locator(".sn-cross, .sn-dot, .sn-tag").count(), 0);
+    assert.equal(
+      await page.locator(".sn-soil .sn-value").textContent(),
+      "2200АЦП",
+    );
     await page.close();
   }
   for (const mode of ["saved", "retry", "expired"]) {
