@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+python3 -m unittest discover -s tests -p ota_client.py
 
 c++ -std=c++17 tests/readings.cpp -o "$work/readings"
 "$work/readings"

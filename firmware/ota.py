@@ -7,6 +7,7 @@ import ipaddress
 import json
 import os
 import re
+import select
 from pathlib import Path
 import socket
 import ssl
@@ -120,15 +121,38 @@ def wake(host, target=""):
         return openssl("dgst", "-sha256", "-sign", "client.key", data=b"P" + challenge[1:]).hex()
 
 
+def send_image(conn, data, fields):
+    # The ESP32 shares internal RAM between TLS, Wi-Fi and flash operations.
+    # Keep a bounded transmit window and allow extra time for the first erases.
+    conn.putrequest("POST", "/ota")
+    for name, value in fields.items():
+        conn.putheader(name, value)
+    conn.putheader("Content-Length", str(len(data)))
+    conn.endheaders()
+    for i in range(0, len(data), 1024):
+        pause = 0.45 if i == 0 else 0.18 if i < 8192 else 0.042
+        if conn.sock.version() == "TLSv1.3":
+            # Post-handshake session tickets can wake select without HTTP data.
+            time.sleep(pause)
+        elif select.select([conn.sock], [], [], pause)[0]:
+            # Report early rejections instead of writing into a closed socket.
+            break
+        conn.send(data[i:i + 1024])
+
+
 def request(host, data=None, headers=None):
     ctx = ssl.create_default_context(cafile=str(KEYS / "ca.pem"))
     conn = http.client.HTTPSConnection(NAME, 8443, context=ctx, timeout=8)
     try:
         with socket.create_connection((host, 8443), timeout=6) as raw:
+            raw.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8192)
             conn.sock = ctx.wrap_socket(raw, server_hostname=NAME)
             conn.sock.settimeout(135 if data else 8)
-            conn.request("POST" if data else "GET", "/ota", data,
-                         {"Connection": "close", **(headers or {})})
+            fields = {"Connection": "close", **(headers or {})}
+            if data is not None:
+                send_image(conn, data, fields)
+            else:
+                conn.request("GET", "/ota", headers=fields)
             response = conn.getresponse()
             msg = response.read(1024)
             if response.status != 200:
