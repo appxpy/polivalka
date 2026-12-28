@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   minute,
+  missingRanges,
   series,
   reduceSeries,
   readingsCsv,
@@ -28,6 +29,54 @@ test("chart breaks on nulls and skipped minutes and retains 0 ADC", () => {
   assert.equal(
     readingsCsv(data).split("\r\n")[2],
     "1970-01-01T00:02:00.000Z,,,,,,24.32,30",
+  );
+});
+test("empty time stays on the scale before, within and after each sensor's readings", () => {
+  const rows = [
+    row(5, 0),
+    row(6, null),
+    row(7, 101),
+    row(8, 105),
+    row(11, 109),
+  ];
+  const start = 2 * minute,
+    span = 12 * minute;
+  function gaps(read: (r: Reading) => number | null) {
+    const runs = reduceSeries(series(rows, read).points, start, span, 1);
+    return missingRanges(runs, start, span).map(([a, b]) => [
+      a / minute,
+      b / minute,
+    ]);
+  }
+  assert.deepEqual(
+    gaps((r) => r.soil[0]),
+    [
+      [2, 4.5],
+      [5.5, 6.5],
+      [8.5, 10.5],
+      [11.5, 14],
+    ],
+  );
+  assert.deepEqual(
+    gaps((r) => r.humidity),
+    [
+      [2, 4.5],
+      [8.5, 10.5],
+      [11.5, 14],
+    ],
+  );
+  assert.deepEqual(
+    gaps((r) => r.soil[1]),
+    [[2, 14]],
+  );
+  const full = series(rows.slice(0, 4), (r) => r.temperature);
+  assert.deepEqual(
+    missingRanges(
+      reduceSeries(full.points, 5 * minute, 3 * minute),
+      5 * minute,
+      3 * minute,
+    ),
+    [],
   );
 });
 test("month view preserves the extrema and endpoints of a dense interval", () => {

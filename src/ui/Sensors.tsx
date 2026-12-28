@@ -1,4 +1,11 @@
-import { memo, useId, useMemo, useState, type PointerEvent } from "react";
+import {
+  memo,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type PointerEvent,
+} from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -13,6 +20,7 @@ import { zone } from "../format";
 import {
   floorMinute,
   minute,
+  missingRanges,
   periods,
   readingsCsv,
   reduceSeries,
@@ -107,7 +115,14 @@ function chartModel(
   const upper = Math.ceil((max + padding) / step) * step;
   const y = (v: number) => ((upper - v) / (upper - lower)) * 100;
   const x = (at: number) => ((at - start) / span) * 1000;
-  const paths = reduceSeries(points, start, span).map((run) => {
+  const runs = reduceSeries(points, start, span);
+  const gaps = missingRanges(runs, start, span)
+    .map(([from, to]) => {
+      const left = x(from).toFixed(2);
+      return "M" + left + " 0 H" + x(to).toFixed(2) + " V100 H" + left + " Z";
+    })
+    .join(" ");
+  const paths = runs.map((run) => {
     const d = run
       .map((p) => x(p.at).toFixed(2) + "," + y(p.value).toFixed(2))
       .join(" ");
@@ -126,6 +141,7 @@ function chartModel(
     lower,
     y,
     total: points.length,
+    gaps,
     line: paths.map((p) => p.d + (p.single ? "h0.1" : "")).join(" "),
     area: paths.map((p) => p.area).join(" "),
   };
@@ -147,6 +163,7 @@ const Curve = memo(function Curve({ model }: { model: ChartModel }) {
           <stop offset="100%" stopColor="currentColor" stopOpacity=".015" />
         </linearGradient>
       </defs>
+      {model.gaps && <path className="sn-gaps" d={model.gaps} />}
       <path d={model.area} fill={"url(#" + id + ")"} />
       <path
         d={model.line}
@@ -265,7 +282,7 @@ function Plot({
           >
             <Curve model={model} />
             {cursor !== null && <i className="sn-cross" style={{ left }} />}
-            {v != null && (
+            {cursor !== null && v != null && (
               <i className="sn-dot" style={{ left, top: y(v) + "%" }} />
             )}
             {cursor !== null && active && (
@@ -280,10 +297,13 @@ function Plot({
           </div>
         </div>
       ) : (
-        <div className="sn-missing">
-          {t.key === "soil"
-            ? "Нет показаний датчика грунта"
-            : "Нет данных SHT41"}
+        <div className="sn-frame">
+          <div className="sn-missing">
+            {t.key === "soil"
+              ? "Нет показаний датчика грунта"
+              : "Нет данных SHT41"}
+            {bottom && <TimeAxis start={start} span={span} offset={offset} />}
+          </div>
         </div>
       )}
     </section>
@@ -299,9 +319,9 @@ function TimeAxis({
   span: number;
   offset: number;
 }) {
-  const intervals = span < 8 * minute ? 4 : 8;
+  const intervals = 8;
   return (
-    <div className="sn-ticks" data-compact={intervals === 4} aria-hidden="true">
+    <div className="sn-ticks" aria-hidden="true">
       {Array.from({ length: intervals + 1 }, (_, i) => {
         const at = start + Math.round((i * span) / intervals / minute) * minute;
         const date = stamp(at, offset, "day");
@@ -445,16 +465,24 @@ export function Sensors({
   const [end, until] = useState<number | null>(null);
   const [cursor, focus] = useState<number | null>(null);
   const [active, setActive] = useState("");
+  useEffect(() => {
+    function clearOutside(event: Event) {
+      if (event.target instanceof Element && event.target.closest(".sn-plot"))
+        return;
+      focus(null);
+    }
+    document.addEventListener("pointerdown", clearOutside, true);
+    document.addEventListener("click", clearOutside, true);
+    return () => {
+      document.removeEventListener("pointerdown", clearOutside, true);
+      document.removeEventListener("click", clearOutside, true);
+    };
+  }, []);
   const { data, failed, retry } = useReadings(demo, minutes, end);
   const last = data?.readings.at(-1);
   const right = end ?? floorMinute(data?.now ?? Date.now());
-  const left = right - (minutes - 1) * minute;
-  // Zoom to the part of the interval that was actually monitored on commissioning day.
-  const start = Math.max(
-    left,
-    Math.min(data?.since ?? left, right - 4 * minute),
-  );
-  const span = right - start;
+  const span = (minutes - 1) * minute;
+  const start = right - span;
   const model = useMemo(
     () =>
       data &&
@@ -485,7 +513,6 @@ export function Sensors({
       : /бонс|bonsai/i.test(name)
         ? "bonsai"
         : null;
-  const bottom = model?.findLast((m) => m.total > 0);
   const move = (target: number | null) => {
     focus(null);
     until(target);
@@ -495,7 +522,7 @@ export function Sensors({
       ? 0
       : Math.max(
           0,
-          (right - Math.max(left, data.since)) / minute +
+          (right - Math.max(start, data.since)) / minute +
             1 -
             data.readings.length -
             (end === null && last?.at !== right ? 1 : 0),
@@ -504,13 +531,15 @@ export function Sensors({
     ? "Ошибка обновления"
     : !data
       ? "Загрузка…"
-      : historical
-        ? "Архив"
-        : !last
-          ? "Нет замеров за период"
-          : fresh
-            ? "Обновлено"
-            : "Последний замер";
+      : data.since == null
+        ? "Ждём первый замер"
+        : historical
+          ? "Архив"
+          : !last
+            ? "Нет замеров за период"
+            : fresh
+              ? "Обновлено"
+              : "Последний замер";
   return (
     <div className="sn" role="region" aria-label="Датчики">
       <header className="sn-head">
@@ -567,8 +596,8 @@ export function Sensors({
           <div className="sn-calendar">
             <button
               aria-label="Раньше"
-              disabled={data?.since == null || left <= data.since}
-              onClick={() => move(left - minute)}
+              disabled={data?.since == null || start <= data.since}
+              onClick={() => move(start - minute)}
             >
               <ChevronLeft size={17} />
             </button>
@@ -591,7 +620,7 @@ export function Sensors({
           Нет ответа от сервера. <button onClick={retry}>Повторить</button>
         </div>
       )}
-      {data && model && last ? (
+      {data && model ? (
         <div>
           <div className="sn-tracks">
             {model.map((m) => (
@@ -607,7 +636,7 @@ export function Sensors({
                   focus(at);
                 }}
                 active={active === m.track.key}
-                bottom={bottom === m}
+                bottom={model.at(-1) === m}
                 selected={selected}
               />
             ))}
@@ -617,6 +646,9 @@ export function Sensors({
               {selectedTime !== null ? showTime(selectedTime) : "Шаг 1 мин"} ·{" "}
               {zone(offset)}
             </span>
+            {model.some((m) => m.gaps) && (
+              <span className="sn-gap-key">Нет данных</span>
+            )}
             {selectedTime !== null || historical ? (
               <button onClick={() => move(null)}>К последним</button>
             ) : (
@@ -640,38 +672,22 @@ export function Sensors({
               CSV
             </button>
           </div>
-          <Summary model={model} total={data.readings.length} />
-          <Journal
-            key={minutes + "-" + end}
-            rows={data.readings}
-            channel={channel}
-            offset={offset}
-          />
+          <Summary model={model} total={minutes} />
+          {last && (
+            <Journal
+              key={minutes + "-" + end}
+              rows={data.readings}
+              channel={channel}
+              offset={offset}
+            />
+          )}
         </div>
       ) : (
         !failed && (
           <div className="sn-blank">
-            {data ? (
-              <>
-                <h2>
-                  {data.since
-                    ? "В этом интервале нет замеров"
-                    : "Ждём первый замер"}
-                </h2>
-                <p>
-                  {data.since
-                    ? "Начало записи · " + showTime(data.since)
-                    : "Показания появятся автоматически, когда плата их передаст."}
-                </p>
-                {historical && (
-                  <button onClick={() => move(null)}>К последним</button>
-                )}
-              </>
-            ) : (
-              <div role="status" className="sn-loading">
-                Загружаем показания…
-              </div>
-            )}
+            <div role="status" className="sn-loading">
+              Загружаем показания…
+            </div>
           </div>
         )
       )}

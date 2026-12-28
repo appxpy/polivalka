@@ -98,6 +98,20 @@ export function reduceSeries(
   return runs;
 }
 
+// Each sample owns the same half-minute on either side as the chart cursor.
+// Reduction keeps both endpoints of every uninterrupted run.
+export function missingRanges(runs: Point[][], start: number, span: number) {
+  const gaps: [number, number][] = [];
+  let from = start;
+  for (const run of runs) {
+    const to = run[0].at - minute / 2;
+    if (to > from) gaps.push([from, to]);
+    from = run[run.length - 1].at + minute / 2;
+  }
+  if (from < start + span) gaps.push([from, start + span]);
+  return gaps;
+}
+
 export function readingsCsv(rows: Reading[]) {
   return [
     "time_utc,soil_a_adc,soil_b_adc,soil_c_adc,soil_d_adc,soil_e_adc,temperature_c,humidity_rh_pct",
