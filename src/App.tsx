@@ -1,11 +1,19 @@
 import { ThemePicker } from "./ui/ThemePicker";
 import { Glass } from "./ui/Glass";
 import { useState, useLayoutEffect } from "react";
-import { Sprout, CalendarDays, Settings2, Box, Power } from "lucide-react";
+import {
+  Sprout,
+  ChartSpline,
+  CalendarDays,
+  Settings2,
+  Box,
+  Power,
+} from "lucide-react";
 import { Brand } from "./ui/Brand";
 import type { State } from "../shared/api";
 import { useController, type Send } from "./useController";
 import { phases } from "./format";
+import { Sensors } from "./ui/Sensors";
 import { Overview } from "./ui/Overview";
 import { System } from "./ui/System";
 import { Settings } from "./ui/Settings";
@@ -18,6 +26,7 @@ import "./app.css";
 type Props = { state: State; send: Send; demo: boolean; logout: () => void };
 const routes = {
   "/": { title: "Обзор", icon: Sprout },
+  "/sensors": { title: "Датчики", icon: ChartSpline },
   "/schedule": { title: "Расписание", icon: CalendarDays },
   "/settings": { title: "Настройки", icon: Settings2 },
   "/system": { title: "Система", icon: Box },
@@ -105,6 +114,14 @@ export default function App({ state: s, send, demo, logout }: Props) {
       <main className="pv-sheet">
         {page === "/system" ? (
           <System demo={demo} s={s} phase={phases[d.phase]} />
+        ) : page === "/sensors" ? (
+          <Sensors
+            demo={demo}
+            offset={d.utcOffset}
+            plants={s.channels}
+            plant={plant}
+            choose={choose}
+          />
         ) : !plant && page !== "/settings" ? (
           <section className="pv-empty">
             <h1>{s.lastSeen ? "Растения" : "Подключение"}</h1>

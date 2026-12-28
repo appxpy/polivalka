@@ -166,6 +166,32 @@ try {
     async function visit(name) {
       await button(name).click();
     }
+    await visit("Датчики");
+    const soil = page.locator(".sn-soil");
+    await soil.getByText("Грунт · Роза").waitFor();
+    assert.equal(await soil.locator("svg.sn-curve").count(), 0);
+    await page.getByRole("combobox", { name: "Растение" }).click();
+    await page.getByRole("option", { name: "Фикус", exact: true }).click();
+    await soil.getByText("Грунт · Фикус").waitFor();
+    await button("30 дн").click();
+    const plot = soil.getByRole("slider");
+    await plot.press("ArrowLeft");
+    assert.equal(await page.locator(".sn-cross").count(), 3);
+    await plot.press("Escape");
+    assert.equal(await page.locator(".sn-cross").count(), 0);
+    await button("Раньше").click();
+    await page.locator(".sn-status").filter({ hasText: "Архив" }).waitFor();
+    await button("К последним").click();
+    await button("1 ч").click();
+    await page.locator(".sn-log summary").click();
+    assert.equal(await page.locator(".sn-log tbody tr").count(), 10);
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.getByRole("combobox", { name: "Растение" }).click();
+    await page.getByRole("option", { name: "Роза", exact: true }).click();
     await visit("Расписание");
     await button("Добавить полив").click();
     const modal = page.getByRole("dialog");

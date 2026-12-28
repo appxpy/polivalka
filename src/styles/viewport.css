@@ -65,7 +65,7 @@ body:has(.pv dialog[open]) {
     position: fixed;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     height: calc(var(--pv-tabs) + var(--pv-bottom));
     padding: 4px var(--pv-right) var(--pv-bottom) var(--pv-left);
     border-top: 1px solid var(--line);
