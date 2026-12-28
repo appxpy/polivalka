@@ -115,13 +115,7 @@ export default function App({ state: s, send, demo, logout }: Props) {
         {page === "/system" ? (
           <System demo={demo} s={s} phase={phases[d.phase]} />
         ) : page === "/sensors" ? (
-          <Sensors
-            demo={demo}
-            offset={d.utcOffset}
-            plants={s.channels}
-            plant={plant}
-            choose={choose}
-          />
+          <Sensors demo={demo} offset={d.utcOffset} plants={s.channels} />
         ) : !plant && page !== "/settings" ? (
           <section className="pv-empty">
             <h1>{s.lastSeen ? "Растения" : "Подключение"}</h1>
@@ -136,6 +130,8 @@ export default function App({ state: s, send, demo, logout }: Props) {
         ) : page === "/" ? (
           <Overview
             state={s}
+            demo={demo}
+            sensors={() => navigate("/sensors")}
             plant={plant}
             system={() => navigate("/system")}
             water={() => show("water")}

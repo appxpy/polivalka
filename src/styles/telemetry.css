@@ -35,6 +35,19 @@
   border-left: 1px solid var(--line);
   padding-left: 12px;
 }
+.pv-spark {
+  width: clamp(58px, 9vw, 108px);
+  height: 24px;
+  flex: none;
+  color: #18815a;
+}
+[data-theme="dark"] .pv-spark,
+.room-hud .pv-spark {
+  color: #60d2a9;
+}
+.pv-ping {
+  white-space: nowrap;
+}
 .pv-beat {
   margin-top: 5px;
 }

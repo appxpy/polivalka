@@ -27,7 +27,7 @@ func New(store watering.Store, sessions Sessions, keys Keys, dist fs.FS) (Routes
 		return Routes{}, err
 	}
 	d := &device{token: keys.Device, store: store}
-	h := handler{keys: keys, service: watering.Service{Store: store, Connected: d.online.Load}, sessions: sessions}
+	h := handler{keys: keys, pings: &d.pings, service: watering.Service{Store: store, Connected: d.online.Load}, sessions: sessions}
 	web, err := api.NewServer(h, h)
 	if err != nil {
 		return Routes{}, err

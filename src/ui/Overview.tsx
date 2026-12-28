@@ -12,10 +12,12 @@ import {
   ChevronDown,
   CalendarClock,
   Box,
+  ChartSpline,
 } from "lucide-react";
 import type { Channel, State } from "../../shared/api";
 
-import { pad, letter, days, clock, zone } from "../format";
+import { SoilPreview } from "./Sensors";
+import { pad, letter, days, clock, zone, plantPortrait } from "../format";
 const dayMs = 86400000;
 
 function nextWater(state: State, plant: Channel, now: number) {
@@ -105,6 +107,8 @@ function PortraitViewer({ src, name }: { src: string; name: string }) {
 
 export function Overview({
   state,
+  demo,
+  sensors,
   plant,
   water,
   schedule,
@@ -115,6 +119,8 @@ export function Overview({
   system,
 }: {
   state: State;
+  demo: boolean;
+  sensors: () => void;
   plant: Channel;
   water: () => void;
   schedule: () => void;
@@ -173,26 +179,18 @@ export function Overview({
   const hasVolume = data.some((v) => v.ml !== null);
   const max = Math.max(1, ...data.map((v) => v.ml ?? 0));
   const total = data.reduce((acc, v) => acc + (v.ml ?? 0), 0);
-  const image = /фикус|ficus/i.test(plant.name)
-    ? "ficus"
-    : /монстер|monstera/i.test(plant.name)
-      ? "monstera"
-      : /бонс|bonsai/i.test(plant.name)
-        ? "bonsai"
-        : null;
+  const image = plantPortrait(plant.name);
   const src = image === "ficus" ? "/ficus-4k.webp" : "/" + image + ".png";
   const unavailable =
     useContext(LinkContext) === "offline"
       ? "Нет связи"
       : d.phase === "fault"
         ? "Ошибка контроллера"
-        : !plant.available
-          ? "Полив недоступен"
-          : d.paused
-            ? "На паузе"
-            : d.empty
-              ? "Нет воды"
-              : null;
+        : d.paused
+          ? "На паузе"
+          : d.empty
+            ? "Нет воды"
+            : null;
   const desc =
     unavailable ||
     (!d.clock ? "Часы не настроены" : !d.msPerMl ? "Нужен замер" : null);
@@ -225,7 +223,7 @@ export function Overview({
             </button>
           )}
         </div>
-        <LinkStatus s={state} label={unavailable} />
+        <LinkStatus s={state} />
       </div>
       <section ref={hero} className="pv-hero" key={plant.id}>
         <div className="pv-intro">
@@ -252,31 +250,47 @@ export function Overview({
               <ChevronDown aria-hidden="true" />
             </button>
           </h1>
-          <div className="pv-actions">
-            <button
-              className="pv-primary"
-              onClick={water}
-              disabled={
-                !!unavailable || blocked || d.phase !== "idle" || !!d.queued
-              }
-            >
-              <Droplet size={21} /> Полить
-            </button>
-            <button className="pv-next" onClick={schedule}>
-              <CalendarClock size={20} aria-hidden="true" />
-              <small>
-                {next && !desc
-                  ? "Следующий полив · " + next.day.toLowerCase()
-                  : "Расписание"}
-              </small>
-              <strong>
-                {desc ||
-                  (next
-                    ? clock(next.rule.minute) + " · " + next.rule.ml + " мл"
-                    : "Настроить")}
-              </strong>
-            </button>
-          </div>
+          {plant.available ? (
+            <div className="pv-actions">
+              <button
+                className="pv-primary"
+                onClick={water}
+                disabled={
+                  !!unavailable || blocked || d.phase !== "idle" || !!d.queued
+                }
+              >
+                <Droplet size={21} /> Полить
+              </button>
+              <button className="pv-next" onClick={schedule}>
+                <CalendarClock size={20} aria-hidden="true" />
+                <small>
+                  {next && !desc
+                    ? "Следующий полив · " + next.day.toLowerCase()
+                    : "Расписание"}
+                </small>
+                <strong>
+                  {desc ||
+                    (next
+                      ? clock(next.rule.minute) + " · " + next.rule.ml + " мл"
+                      : "Настроить")}
+                </strong>
+              </button>
+            </div>
+          ) : (
+            <div className="pv-actions">
+              <button
+                className="pv-primary"
+                aria-label="Все датчики"
+                onClick={sensors}
+              >
+                <ChartSpline size={21} /> Датчики
+              </button>
+              <div className="pv-sensor-mode">
+                <strong>Только датчик</strong>
+                <small>Клапан {letter(plant.id)} отключён</small>
+              </div>
+            </div>
+          )}
         </div>
         <div className="pv-portrait">
           <div className="pv-art" aria-hidden="true">
@@ -303,44 +317,50 @@ export function Overview({
             </button>
           </div>
         </div>
-        <section className="pv-graph">
-          <div className="pv-between">
-            <h2>Полив за неделю</h2>
-            <span className="pv-mono">
-              {hasVolume ? "≈ " + total + " мл" : "—"}
-            </span>
-          </div>
-          <div className="pv-bars" onMouseLeave={() => setHighlight(null)}>
-            {data.map(({ ml, date, label }, i) => (
-              <button
-                key={date}
-                aria-label={
-                  date + ", " + (ml === null ? "нет данных" : ml + " мл")
-                }
-                onClick={() => setHighlight(i)}
-                onFocus={() => setHighlight(i)}
-                onBlur={() => setHighlight(null)}
-                onMouseEnter={() => setHighlight(i)}
-              >
-                <span>
-                  <i style={{ height: ((ml ?? 0) / max) * 100 + "%" }}>
-                    <b>{ml ?? "–"}</b>
-                  </i>
-                </span>
-                {label}
-              </button>
-            ))}
-          </div>
-          <small aria-live="polite">
-            {summary
-              ? summary.date +
-                " · " +
-                (summary.ml === null ? "Нет данных" : "≈ " + summary.ml + " мл")
-              : hasVolume
-                ? "Расчётный объём в мл по журналу канала"
-                : "Пока нет данных об объёме"}
-          </small>
-        </section>
+        {!plant.available ? (
+          <SoilPreview demo={demo} plant={plant} offset={d.utcOffset} />
+        ) : (
+          <section className="pv-graph">
+            <div className="pv-between">
+              <h2>Полив за неделю</h2>
+              <span className="pv-mono">
+                {hasVolume ? "≈ " + total + " мл" : "—"}
+              </span>
+            </div>
+            <div className="pv-bars" onMouseLeave={() => setHighlight(null)}>
+              {data.map(({ ml, date, label }, i) => (
+                <button
+                  key={date}
+                  aria-label={
+                    date + ", " + (ml === null ? "нет данных" : ml + " мл")
+                  }
+                  onClick={() => setHighlight(i)}
+                  onFocus={() => setHighlight(i)}
+                  onBlur={() => setHighlight(null)}
+                  onMouseEnter={() => setHighlight(i)}
+                >
+                  <span>
+                    <i style={{ height: ((ml ?? 0) / max) * 100 + "%" }}>
+                      <b>{ml ?? "–"}</b>
+                    </i>
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <small aria-live="polite">
+              {summary
+                ? summary.date +
+                  " · " +
+                  (summary.ml === null
+                    ? "Нет данных"
+                    : "≈ " + summary.ml + " мл")
+                : hasVolume
+                  ? "Расчётный объём в мл по журналу канала"
+                  : "Пока нет данных об объёме"}
+            </small>
+          </section>
+        )}
       </section>
       <section className="pv-history">
         <div className="pv-between">

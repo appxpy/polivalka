@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/appxpy/polivalka/internal/api"
 	"github.com/appxpy/polivalka/internal/watering"
@@ -15,6 +16,7 @@ import (
 
 type handler struct {
 	service  watering.Service
+	pings    *pingWindow
 	sessions Sessions
 	keys     Keys
 	private  bool
@@ -45,6 +47,7 @@ func (h handler) GetState(ctx context.Context) (api.GetStateRes, error) {
 	}
 	out.Device, out.Channels, out.Rules, out.History = snap.Device, snap.Channels, snap.Rules, snap.History
 	out.Online = s.Online
+	out.PingHistory = h.pings.recent(time.Now().UnixMilli())
 	out.LastSeen = api.NewNilInt64(s.LastSeen)
 	out.Pending.Null = s.Pending == nil
 	out.Result.Null = s.Result == nil

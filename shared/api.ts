@@ -140,7 +140,9 @@ export type Channel = z.infer<typeof channelSchema>;
 export type Event = z.infer<typeof eventSchema>;
 export type Rule = z.infer<typeof ruleSchema>;
 export type Snapshot = z.infer<typeof snapshotSchema>;
+export type PingSample = { at: number; ms: number };
 export type State = Snapshot & {
+  pingHistory: PingSample[];
   online: boolean;
   lastSeen: number | null;
   pending: Command | null;
@@ -189,7 +191,7 @@ export function commandError(c: Command, s: Snapshot): string | null {
     case "valve":
       return idleOnly;
   }
-  if (!selected.available) return "Канал пока недоступен";
+  if (!selected.available) return "На этом канале отключён клапан";
   switch (c.type) {
     case "tuneSave":
     case "tuneCancel":

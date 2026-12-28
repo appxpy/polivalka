@@ -175,7 +175,7 @@
 }
 [data-theme="dark"]
   .pv:not(.pv-room)
-  .pv-portrait:has(img:is([data-plant="monstera"], [data-plant="bonsai"])) {
+  .pv-portrait:has(img[data-plant="monstera"]) {
   background: radial-gradient(ellipse at 52% 40%, #e7e3d7, #92978f 78%);
 }
 [data-theme="dark"] .pv .pv-expand svg {
@@ -269,10 +269,14 @@
   background: #1d2022ee;
   color: #f2f3ec;
 }
-/* Ficus is a transparent cutout. Keep the key light on the upper left
+/* Ficus and bonsai are transparent cutouts. Keep the key light on the upper left
    and let the concrete pot fall into the shadow of the glass dock. */
-[data-theme="dark"] .pv .pv-portrait:has(img[data-plant="ficus"]),
-[data-theme="dark"] .pv .pv-lightbox:has(img[src="/ficus-4k.webp"]) {
+[data-theme="dark"]
+  .pv
+  .pv-portrait:has(img:is([data-plant="ficus"], [data-plant="bonsai"])),
+[data-theme="dark"]
+  .pv
+  .pv-lightbox:has(img:is([src="/ficus-4k.webp"], [src="/bonsai.png"])) {
   background: radial-gradient(
     ellipse at 39% 12%,
     #515a50,
@@ -281,11 +285,16 @@
     #191b1d
   );
 }
-[data-theme="dark"] .pv-art > img[data-plant="ficus"],
-[data-theme="dark"] .pv-magnify img[src="/ficus-4k.webp"] {
+[data-theme="dark"]
+  .pv-art
+  > img:is([data-plant="ficus"], [data-plant="bonsai"]),
+[data-theme="dark"]
+  .pv-magnify
+  img:is([src="/ficus-4k.webp"], [src="/bonsai.png"]) {
   filter: hue-rotate(13deg) saturate(0.8) brightness(0.94) contrast(1.1);
 }
-[data-theme="dark"] .pv-art:has(> img[data-plant="ficus"])::after {
+[data-theme="dark"]
+  .pv-art:has(> img:is([data-plant="ficus"], [data-plant="bonsai"]))::after {
   content: "";
   position: absolute;
   inset: 0 -20px -30px;
@@ -328,10 +337,10 @@
 }
 /* Parallax gives the art layer a transform and therefore a stacking context.
    Composite the whole layer with the card so opaque mattes stay invisible. */
-.pv-art:has(img:not([data-plant="ficus"])) {
+.pv-art:has(img[data-plant="monstera"]) {
   mix-blend-mode: multiply;
 }
-.pv-art:has(img:not([data-plant="ficus"])) > span {
+.pv-art:has(img[data-plant="monstera"]) > span {
   color: #deded8;
 }
 .pv-room .pv-sign {

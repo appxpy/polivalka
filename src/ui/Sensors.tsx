@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Channel } from "../../shared/api";
-import { zone } from "../format";
+import { letter, plantPortrait, zone } from "../format";
 import {
   fixedRange,
   floorMinute,
@@ -34,7 +34,6 @@ import {
   type SensorRange,
 } from "../readings";
 import { exportHistory, useReadings } from "../useReadings";
-import { Dropdown } from "./Dropdown";
 import { SensorPeriod } from "./SensorPeriod";
 import "./sensors.css";
 
@@ -67,6 +66,8 @@ function download(blob: Blob, start: number, demo: boolean) {
 
 type Track = {
   key: string;
+  channel?: number;
+  plantName?: string;
   title: string;
   unit: string;
   icon: LucideIcon;
@@ -74,16 +75,22 @@ type Track = {
   read: (r: Reading) => number | null;
 };
 
-function tracks(channel: number, name: string): Track[] {
+function soilTrack({ id, name }: Pick<Channel, "id" | "name">): Track {
+  return {
+    key: "soil-" + id,
+    channel: id,
+    plantName: name,
+    title: "Грунт · " + name,
+    unit: "АЦП",
+    icon: Layers3,
+    decimals: 0,
+    read: (r) => r.soil[id] ?? null,
+  };
+}
+
+function tracks(plants: Channel[]): Track[] {
   return [
-    {
-      key: "soil",
-      title: name ? "Грунт · " + name : "Грунт",
-      unit: "АЦП",
-      icon: Layers3,
-      decimals: 0,
-      read: (r) => r.soil[channel],
-    },
+    ...plants.map(soilTrack),
     {
       key: "temp",
       title: "Температура",
@@ -116,9 +123,12 @@ function chartModel(
   // Avoid magnifying a couple of counts of ADC noise into a large excursion.
   const padding = Math.max(
     (max - min) * 0.14,
-    track.key === "soil" ? 16 : step * 3,
+    track.channel != null ? 16 : step * 3,
   );
-  const lower = Math.floor((min - padding) / step) * step;
+  const lower = Math.max(
+    track.channel != null ? 0 : -Infinity,
+    Math.floor((min - padding) / step) * step,
+  );
   const upper = Math.ceil((max + padding) / step) * step;
   const y = (v: number) => ((upper - v) / (upper - lower)) * 100;
   const x = (at: number) => ((at - start) / span) * 1000;
@@ -241,17 +251,32 @@ function Plot({
     setAnchor(null);
   }
   return (
-    <section className={"sn-track sn-" + t.key} aria-label={t.title}>
+    <section
+      className={"sn-track sn-" + (t.channel != null ? "soil" : t.key)}
+      data-channel={t.channel}
+      aria-label={t.title}
+    >
       <div className="sn-info">
         <div className="sn-label">
-          <Icon size={18} strokeWidth={2.1} />
-          {t.title}
+          {t.channel != null ? (
+            <span className="sn-letter">{letter(t.channel)}</span>
+          ) : (
+            <Icon size={18} strokeWidth={2.1} />
+          )}
+          {t.channel != null ? (
+            <span>
+              <span className="sn-kind">Грунт · </span>
+              {t.plantName}
+            </span>
+          ) : (
+            <span>{t.title}</span>
+          )}
         </div>
         <div className="sn-value">
           {value}
           <span>{t.unit}</span>
         </div>
-        {t.key === "soil" && total > 0 && <small>Чем ниже, тем влажнее</small>}
+        {t.channel != null && total > 0 && <small>Чем ниже, тем влажнее</small>}
       </div>
       {total > 0 ? (
         <div className="sn-frame">
@@ -362,7 +387,7 @@ function Plot({
       ) : (
         <div className="sn-frame">
           <div className="sn-missing">
-            {t.key === "soil"
+            {t.channel != null
               ? "Нет показаний датчика грунта"
               : "Нет данных SHT41"}
             {bottom && <TimeAxis start={start} span={span} offset={offset} />}
@@ -428,7 +453,10 @@ function Summary({ model, total }: { model: ChartModel[]; total: number }) {
               <th scope="row">
                 {t.title}
                 <small>
-                  {t.key === "soil" ? "HW-390" : "SHT41"} · {t.unit}
+                  {t.channel != null
+                    ? letter(t.channel) + " · HW-390"
+                    : "SHT41"}{" "}
+                  · {t.unit}
                 </small>
               </th>
               {[m.min, m.avg, m.max].map((v, i) => (
@@ -448,11 +476,11 @@ function Summary({ model, total }: { model: ChartModel[]; total: number }) {
 
 function Journal({
   rows,
-  channel,
+  plants,
   offset,
 }: {
   rows: Reading[];
-  channel: number;
+  plants: Channel[];
   offset: number;
 }) {
   const [page, setPage] = useState(0);
@@ -466,29 +494,43 @@ function Journal({
       <summary>
         Журнал измерений <span>{count(rows.length)}</span>
       </summary>
-      <table>
-        <thead>
-          <tr>
-            <th>Время</th>
-            <th>Грунт, АЦП</th>
-            <th>°C</th>
-            <th>% RH</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows
-            .slice(Math.max(0, end - size), end)
-            .reverse()
-            .map((r) => (
-              <tr key={r.at}>
-                <td>{stamp(r.at, offset, "both", r.stepSeconds === 10)}</td>
-                <td>{r.soil[channel] ?? "—"}</td>
-                <td>{fmt(r.temperature)}</td>
-                <td>{fmt(r.humidity)}</td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
+      <div
+        className="sn-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Измерения по каналам"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>Время</th>
+              {plants.map((p) => (
+                <th key={p.id}>
+                  {letter(p.id)} · {p.name}
+                  <small>АЦП</small>
+                </th>
+              ))}
+              <th>°C</th>
+              <th>% RH</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows
+              .slice(Math.max(0, end - size), end)
+              .reverse()
+              .map((r) => (
+                <tr key={r.at}>
+                  <td>{stamp(r.at, offset, "both", r.stepSeconds === 10)}</td>
+                  {plants.map((p) => (
+                    <td key={p.id}>{r.soil[p.id] ?? "—"}</td>
+                  ))}
+                  <td>{fmt(r.temperature)}</td>
+                  <td>{fmt(r.humidity)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
       <div className="sn-pages">
         <button
           aria-label="Предыдущая страница"
@@ -510,26 +552,19 @@ function Journal({
   );
 }
 
-export function Sensors({
+function SensorDashboard({
   demo,
   offset,
   plants,
-  plant,
-  choose,
 }: {
   demo: boolean;
   offset: number;
   plants: Channel[];
-  plant: Channel | undefined;
-  choose: (id: number) => void;
 }) {
-  // Probe and valve share the physical channel ID, never the position in the list.
-  const channel = plant?.id ?? 0;
-  const name = plant?.name ?? "";
-  const channelOptions = plants.map(({ id, name }) => ({
-    value: id,
-    label: name,
-  }));
+  const probes = useMemo(
+    () => [...plants].sort((a, b) => a.id - b.id),
+    [plants],
+  );
   const [range, setRange] = useState(() =>
     rangeFromUrl(new URL(location.href)),
   );
@@ -578,10 +613,10 @@ export function Sensors({
   const model = useMemo(
     () =>
       data &&
-      tracks(channel, name).map((t) =>
+      tracks(probes).map((t) =>
         chartModel(t, data.readings, start, span, stepMs),
       ),
-    [channel, name, data, start, span, stepMs],
+    [probes, data, start, span, stepMs],
   );
   const selectedTime =
     cursor !== null &&
@@ -614,13 +649,6 @@ export function Sensors({
       : fullDay(start) === fullDay(right)
         ? showTime(start) + "–" + stamp(right, offset, "time")
         : showTime(start) + " – " + showTime(right);
-  const portrait = /фикус|ficus/i.test(name)
-    ? "ficus"
-    : /монстер|monstera/i.test(name)
-      ? "monstera"
-      : /бонс|bonsai/i.test(name)
-        ? "bonsai"
-        : null;
   const apply = (next: SensorRange, history: SensorRange[] = []) => {
     focus(null);
     setAnchor(null);
@@ -687,28 +715,23 @@ export function Sensors({
     <div className="sn" role="region" aria-label="Датчики">
       <header className="sn-head">
         <div className="sn-plant">
-          {portrait && (
-            <img
-              src={"/" + portrait + "-card.webp"}
-              alt=""
-              width="90"
-              height="100"
-              className="sn-photo"
-            />
-          )}
-          <div>
-            <h1 data-long={name.length > 12}>
-              {channelOptions.length > 1 ? (
-                <Dropdown
-                  label="Растение"
-                  value={channel}
-                  options={channelOptions}
-                  onChange={choose}
+          <div className="sn-portraits" aria-hidden="true">
+            {probes.map((p) => {
+              const image = plantPortrait(p.name);
+              return image ? (
+                <img
+                  key={p.id}
+                  className="sn-photo"
+                  width="58"
+                  height="76"
+                  alt=""
+                  src={"/" + image + "-card.webp"}
                 />
-              ) : (
-                name || "Датчики"
-              )}
-            </h1>
+              ) : null;
+            })}
+          </div>
+          <div>
+            <h1>Датчики</h1>
             <div className="sn-status">
               <i data-live={live} />
               {demo ? "Демо · " : ""}
@@ -798,7 +821,9 @@ export function Sensors({
       )}
       {data && model ? (
         <div>
-          <div className="sn-tracks">
+          <div
+            className={probes.length > 1 ? "sn-tracks sn-multi" : "sn-tracks"}
+          >
             {model.map((m) => (
               <Plot
                 key={m.track.key}
@@ -874,7 +899,7 @@ export function Sensors({
             <Journal
               key={minutes + "-" + end}
               rows={data.readings}
-              channel={channel}
+              plants={probes}
               offset={offset}
             />
           )}
@@ -889,5 +914,80 @@ export function Sensors({
         )
       )}
     </div>
+  );
+}
+
+// State refreshes every few seconds. Only probe identity affects these charts.
+export const Sensors = memo(
+  SensorDashboard,
+  (prev, next) =>
+    prev.demo === next.demo &&
+    prev.offset === next.offset &&
+    prev.plants.length === next.plants.length &&
+    prev.plants.every(
+      (p, i) => p.id === next.plants[i].id && p.name === next.plants[i].name,
+    ),
+);
+
+export function SoilPreview({
+  demo,
+  plant,
+  offset,
+}: {
+  demo: boolean;
+  plant: Channel;
+  offset: number;
+}) {
+  const { data, failed } = useReadings(demo, 60, null);
+  const model = useMemo(() => {
+    if (!data) return null;
+    const edge = Math.floor(data.now / 1000) * 1000;
+    const start = floorMinute(edge) - 59 * minute;
+    return chartModel(
+      soilTrack({ id: plant.id, name: plant.name }),
+      data.readings,
+      start,
+      edge - start,
+      (data.step ?? 60) * 1000,
+    );
+  }, [data, plant.id, plant.name]);
+  const row = data?.readings.at(-1);
+  const value = row?.soil[plant.id];
+  const stale = !data || !row || data.now - row.at >= (data.step ?? 60) * 2000;
+  return (
+    <section
+      data-channel={plant.id}
+      className="pv-graph sn sn-soil sn-preview"
+      aria-label="Датчик грунта"
+    >
+      <div className="pv-between">
+        <h2>Грунт за час</h2>
+        <strong className="sn-value">
+          {value ?? "—"}
+          <span>АЦП</span>
+        </strong>
+      </div>
+      <div className="sn-preview-chart">
+        {model?.total ? (
+          <Curve model={model} />
+        ) : (
+          <span>
+            {failed
+              ? "Ошибка загрузки"
+              : data
+                ? "За час нет показаний"
+                : "Загрузка…"}
+          </span>
+        )}
+      </div>
+      <small>
+        {failed
+          ? "Не удалось обновить показания"
+          : row && value != null
+            ? (stale ? "Последний замер · " : "Обновлено · ") +
+              stamp(row.at, offset, "time", true)
+            : "Датчик грунта · " + letter(plant.id)}
+      </small>
+    </section>
   );
 }

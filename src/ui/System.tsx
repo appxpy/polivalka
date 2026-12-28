@@ -4,6 +4,7 @@ import { Activity, Cpu, Droplets, Timer } from "lucide-react";
 import type { State } from "../../shared/api";
 import { LinkContext, linkLabel, type PanelState } from "../link";
 import { letters } from "../format";
+import { Ping } from "./Ping";
 import { Firmware, Uptime } from "./Uptime";
 
 const Rig = lazy(() => import("./Rig"));
@@ -17,42 +18,40 @@ function stamp(at: number) {
     second: "2-digit",
   });
 }
-export function LinkStatus({
-  s,
-  label,
-}: {
-  s: PanelState;
-  label?: string | null;
-}) {
+export function LinkStatus({ s }: { s: PanelState }) {
   const link = useContext(LinkContext);
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     const id = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+  const serverNow = Math.max(now, s.receivedAt ?? now) + (s.clockOffset ?? 0);
   const age =
     s.lastSeen === null
       ? null
-      : Math.max(
-          0,
-          Math.floor((now + (s.clockOffset ?? 0) - s.lastSeen) / 1000),
-        );
+      : Math.max(0, Math.floor((serverNow - s.lastSeen) / 1000));
   return (
     <div>
       <div className="pv-status">
         <i
           className={
-            label || link === "offline"
+            link === "offline"
               ? "muted"
               : link === "delayed" || link === "stale"
                 ? "muted delayed"
                 : ""
           }
         />
-        {label || linkLabel[link]}
-        <span className="pv-ping" title="Последний обмен ESP32 с сервером">
-          <Activity size={16} />
-          Пинг {s.device.pingMs == null ? "—" : s.device.pingMs + " мс"}
+        {linkLabel[link]}
+        <span
+          className="pv-ping"
+          title="Пинг ESP32 за минуту · максимум за каждую секунду"
+        >
+          <Ping samples={s.pingHistory ?? []} now={serverNow} />
+          Пинг{" "}
+          {s.device.pingMs == null || link === "offline"
+            ? "—"
+            : s.device.pingMs + " мс"}
         </span>
       </div>
       {s.device.otaTarget && <Firmware state={s} />}

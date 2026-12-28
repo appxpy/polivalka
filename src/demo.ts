@@ -13,7 +13,11 @@ export function example(): State {
     openUs: 1500,
     closedUs: 1920,
   }));
-  s.device.pingMs = 82;
+  s.pingHistory = Array.from({ length: 30 }, (_, i) => ({
+    at: s.lastSeen! - (29 - i) * 2000,
+    ms: 71 + Math.round(7 * Math.cos(i * 7.5)) + (i % 11 === 4 ? 36 : 0),
+  }));
+  s.device.pingMs = s.pingHistory.at(-1)!.ms;
   s.device.firmwareVersion = "1.0.0";
   s.device.servos = s.channels.map((p) => ({ lastUs: p.openUs, pwm: false }));
   s.rules = s.channels.map(({ id }) => ({
@@ -49,6 +53,10 @@ export class Demo {
       d = s.device;
     s.lastSeen = now;
     d.pingMs = 70 + (Math.floor(now / 2000) % 23);
+    if (now - (s.pingHistory.at(-1)?.at ?? 0) >= 1000) {
+      s.pingHistory = s.pingHistory.filter((p) => p.at > now - 60000);
+      s.pingHistory.push({ at: now, ms: d.pingMs });
+    }
     if (!this.end) return;
     if (now >= this.end) {
       s.history.unshift({

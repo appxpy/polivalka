@@ -8,6 +8,25 @@
   font-size: 1.25rem;
   min-height: 62px;
 }
+.pv-sensor-mode strong {
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
+}
+.pv-sensor-mode small {
+  margin-top: 4px;
+}
+@media (max-width: 460px) {
+  .pv-sensor-mode strong {
+    font-size: 1rem;
+  }
+  .pv-sensor-mode small {
+    font-size: 0.75rem;
+  }
+  .pv .pv-actions:has(.pv-sensor-mode) .pv-primary {
+    padding-inline: 10px;
+    font-size: 1rem;
+  }
+}
 .pv .pv-next {
   display: grid;
   grid-template-columns: auto 1fr;

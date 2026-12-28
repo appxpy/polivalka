@@ -3,6 +3,7 @@ export function initial(): State {
   return {
     online: false,
     lastSeen: null,
+    pingHistory: [],
     result: null,
     pending: null,
     channels: [],

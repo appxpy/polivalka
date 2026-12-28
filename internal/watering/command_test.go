@@ -20,7 +20,7 @@ func TestInterlocks(t *testing.T) {
 		{"queued", Command{Type: "water", Value: 1}, func(s *Snapshot, c *Command) { s.Device.Queued = 8 }, "Очередь заполнена"},
 		{"stop during fault", Command{Type: "stop"}, func(s *Snapshot, c *Command) { s.Device.Phase = "fault"; s.Channels = nil }, ""},
 		{"missing channel", Command{Type: "timed", Channel: 2, Value: 1}, nil, "Растение не найдено"},
-		{"disabled channel", Command{Type: "timed", Value: 1}, func(s *Snapshot, c *Command) { s.Channels[0].Available = false }, "Канал пока недоступен"},
+		{"disabled channel", Command{Type: "timed", Value: 1}, func(s *Snapshot, c *Command) { s.Channels[0].Available = false }, "На этом канале отключён клапан"},
 		{"tune past endpoint", Command{Type: "tunePreview"}, func(s *Snapshot, c *Command) {
 			s.Device = Device{Phase: "tuning", ActiveChannel: &zero, Draft: &Draft{OpenUs: 1000, ClosedUs: 2000}}
 			c.Payload.Closed = true

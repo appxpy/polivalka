@@ -143,7 +143,7 @@ function createRenderer(lens?: HTMLCanvasElement) {
           height / box.height,
         );
         const dim =
-          loaded.dataset.plant === "ficus" &&
+          loaded.dataset.plant !== "monstera" &&
           document.documentElement.dataset.theme === "dark";
         gpu.uniform1f(
           imageAlpha,
@@ -194,7 +194,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, box: DOMRect) {
       // Canvas samples the raw photo before the portrait's CSS lighting.
       ctx.save();
       if (
-        photo.dataset.plant === "ficus" &&
+        photo.dataset.plant !== "monstera" &&
         document.documentElement.dataset.theme === "dark"
       )
         ctx.globalAlpha = 0.35;

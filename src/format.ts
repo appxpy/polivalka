@@ -1,3 +1,9 @@
+export function plantPortrait(name: string) {
+  if (/бонс|bonsai/i.test(name)) return "bonsai";
+  if (/фикус|ficus/i.test(name)) return "ficus";
+  if (/монстер|monstera/i.test(name)) return "monstera";
+  return null;
+}
 export const letters = "ABCDE";
 export const letter = (i: number) => letters[i];
 export const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
