@@ -131,7 +131,10 @@ def send_image(conn, data, fields):
     conn.endheaders()
     for i in range(0, len(data), 1024):
         pause = 0.45 if i == 0 else 0.18 if i < 8192 else 0.042
-        if select.select([conn.sock], [], [], pause)[0]:
+        if conn.sock.version() == "TLSv1.3":
+            # Post-handshake session tickets can wake select without HTTP data.
+            time.sleep(pause)
+        elif select.select([conn.sock], [], [], pause)[0]:
             # Report early rejections instead of writing into a closed socket.
             break
         conn.send(data[i:i + 1024])

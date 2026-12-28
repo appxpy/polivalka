@@ -25,3 +25,11 @@ class TransferTests(unittest.TestCase):
         with patch.object(ota.select, "select", side_effect=replies):
             ota.send_image(conn, b"x" * 3000, {})
         conn.send.assert_called_once_with(b"x" * 1024)
+
+    def test_tls13_tickets_do_not_truncate_image(self):
+        conn = Mock()
+        conn.sock.version.return_value = "TLSv1.3"
+        with patch.object(ota.time, "sleep") as sleep:
+            ota.send_image(conn, b"x" * 3000, {})
+        self.assertEqual(sleep.call_count, 3)
+        self.assertEqual(sum(len(c.args[0]) for c in conn.send.call_args_list), 3000)
