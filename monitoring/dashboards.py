@@ -587,9 +587,9 @@ def infra():
     ]:
         b.stat(
             label,
-            'probe_up{zone="us",target="' + target_id + '"}',
+            'probe_confirmed_up{zone="us",target="' + target_id + '"}',
             mapping=OK,
-            desc="Проверка сайта и Grafana ожидает HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
+            desc="Один повтор при отсутствии ответа. Сайт и Grafana должны вернуть HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
         )
     b.stat("Бэкенд", 'backend_up{zone="ru"}', mapping=OK)
     b.stat("Метрики", 'backend_up{zone="us"}', mapping=OK)
@@ -635,15 +635,37 @@ def infra():
         "ms",
         floor=0,
     )
+    b.graph(
+        "США   /   без HTTP-ответа с первой попытки",
+        [("Доля за 5 мин", 'pv_path_loss_pct{zone="us"}', GOLD)],
+        "percent",
+        1,
+        step=True,
+        floor=0,
+        ceil=100,
+        desc="Общая доля запросов, для которых не удалось получить ответ. Включает ошибки DNS, соединения, TLS и чтения. Тревога от 30%, восстановление при 10% и ниже.",
+    )
+    b.graph(
+        "США   /   доступность с одной повторной попыткой",
+        [("{{target}}", '100 * avg_over_time(pv_probe_confirmed_up{zone="us"}[5m])')],
+        "percent",
+        1,
+        step=True,
+        floor=0,
+        ceil=100,
+        desc="Если ответа нет, проверяем ещё раз. Неверный HTTP-код или содержимое фиксируются сразу. Для сравнения выше приведён результат первой попытки.",
+    )
     for t, label in [("site", "Сайт"), ("wss", "ESP32 / WSS"), ("grafana", "Grafana")]:
+        tag = '{target="' + t + '"}'
+        verified = f"last_over_time(pv_tls_verified{tag}[30m])"
         b.stat(
             "TLS  ·  " + label,
-            'min_over_time(pv_tls_days{target="' + t + '"}[12m])',
+            f"(last_over_time(pv_tls_days{tag}[30m]) and ({verified} == 1)) or (({verified} == 0) - 1)",
             RED,
             "suffix:дн.",
             1,
             limits=[(7, GOLD), (14, GREEN)],
-            desc="Проверка цепочки доверия и срока действия каждые 5 минут. −1 означает ошибку.",
+            desc="Последняя проверка за 30 минут. При сетевой ошибке повторяем через минуту. −1 означает ошибку проверки сертификата.",
             width=8,
         )
     b.row("02    /    Уведомления    ·    взаимный контроль")

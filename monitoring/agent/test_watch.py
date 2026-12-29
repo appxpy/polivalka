@@ -235,3 +235,99 @@ class DashboardTest(unittest.TestCase):
                     self.assertEqual(query["datasource"]["uid"], "pv-metrics")
                     self.assertIn("pv_", query["expr"])
                     self.assertNotEqual(query["instant"], query["range"])
+
+
+class PublicCheckTest(unittest.TestCase):
+    def setUp(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        self.send = Mock(return_value=True)
+        self.alarms = checks.Alarms(db, "us", self.send)
+        self.public = checks.PublicChecks(self.alarms)
+        self.ok = {
+            "site": (True, 200),
+            "api": (True, 401),
+            "mcp": (True, 401),
+            "grafana": (True, 200),
+        }
+        self.now = 10000
+
+    def tick(self, n=1, lost=None, **changes):
+        results = {**self.ok, **changes}
+        if lost is None:
+            lost = sum(x is None for x in results.values())
+        for _ in range(n):
+            self.public.observe(self.now, results, lost, lambda *args: None)
+            self.now += 10
+
+    def test_correlated_loss_is_one_incident(self):
+        # Even when a few targets repeatedly time out, no one service is broken.
+        for i in range(120):
+            self.tick(
+                **(
+                    {"site": None, "grafana": None}
+                    if i // 8 % 2
+                    else {"api": None, "mcp": None}
+                )
+            )
+        self.assertTrue(self.alarms.firing("path-loss"))
+        self.assertEqual(self.send.call_count, 1)
+        self.tick(15, lost=1)
+        self.assertEqual(self.send.call_count, 1)
+        self.tick(50)
+        self.assertEqual(self.send.call_count, 2)
+        self.assertEqual(self.alarms.count(), 0)
+
+    def test_complete_outage_and_recovery(self):
+        self.tick(30)
+        self.tick(40, **dict.fromkeys(self.ok))
+        self.assertTrue(self.alarms.firing("external"))
+        self.assertEqual(self.send.call_count, 1)
+        self.tick(45)
+        self.assertEqual(self.send.call_count, 2)
+        self.assertEqual(self.alarms.count(), 0)
+
+    def test_real_http_failure_is_not_suppressed(self):
+        self.tick(6, api=(False, 503))
+        self.assertTrue(self.alarms.firing("api"))
+        self.assertIn("503", self.send.call_args.args[0])
+        self.tick(8)
+        self.assertEqual(self.alarms.count(), 0)
+
+    def test_only_one_silent_target(self):
+        self.tick(20, grafana=None)
+        self.assertTrue(self.alarms.firing("silent-grafana"))
+        self.assertEqual(self.send.call_count, 1)
+
+    def test_timeout_does_not_corrupt_certificate(self):
+        put = Mock()
+        future = Mock()
+        future.result.side_effect = TimeoutError()
+        for _ in range(3):
+            self.assertEqual(
+                checks.check_certificate("site", future, put, self.alarms.check), 6
+            )
+        self.assertFalse(self.alarms.firing("cert-site"))
+        self.assertFalse(any(c.args[0] == "tls_days" for c in put.call_args_list))
+        future.result.side_effect = checks.ssl.SSLCertVerificationError()
+        for t in [10000, 10060]:
+            with patch("checks.time.time", return_value=t):
+                checks.check_certificate("site", future, put, self.alarms.check)
+        self.assertTrue(self.alarms.firing("cert-site"))
+        future.result.side_effect = None
+        future.result.return_value = 80
+        self.assertEqual(
+            checks.check_certificate("site", future, put, self.alarms.check), 30
+        )
+        self.assertFalse(self.alarms.firing("cert-site"))
+
+    def test_first_miss_then_success_and_no_retry_of_real_http_errors(self):
+        ok = (True, 200, 125, 75, 100)
+        with (
+            patch.object(watch, "ZONE", "us"),
+            patch("watch.probe", side_effect=[TimeoutError(), ok]),
+        ):
+            self.assertEqual(watch.measure_endpoint(), (False, ok))
+        bad = (False, 500, 125, 75, 100)
+        with patch.object(watch, "ZONE", "us"), patch("watch.probe", side_effect=[bad]):
+            self.assertEqual(watch.measure_endpoint(), (True, bad))
