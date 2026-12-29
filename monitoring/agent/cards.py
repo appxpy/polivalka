@@ -167,89 +167,238 @@ def caption(e):
     return "\n".join(parts)
 
 
-def render(e):
-    from PIL import Image, ImageDraw, ImageFont
+# Only limits directly comparable with the plotted series. Disk, heartbeat,
+# certificate and HTTP checks, for example, can fail for other reasons.
+LIMITS = {
+    "cpu": (">", 95),
+    "ram": ("<", 75),
+    "ping": (">", 1000),
+    "pg": (">", 500),
+    "peer": (">", 55),
+    "sampling": ("≥", 90),
+    "path-loss": ("≥", 30),
+}
+# Raw states 0 and 1, then the normal state. For example, a set bit
+# indicates a healthy probe but an active lockout for the tank.
+FLAGS = {
+    None: ("Норма", "Отказ", 0),
+    "tank": ("Снята", "Активна", 0),
+    "fault": ("Нет", "Есть", 0),
+    "run": ("Выкл.", "Вкл.", 0),
+    "ota": ("Нет", "Идёт", 0),
+    "clock": ("Нет", "Есть", 1),
+    "peer-tg": ("Нет", "Есть", 1),
+    "air": ("Нет", "Есть", 1),
+    **{"probe" + ch: ("Нет", "Есть", 1) for ch in "ABCDE"},
+}
+FG, MUTED = "#f2f6fd", "#a2b1c7"
+BLUE, GREEN, RED, AMBER = "#58caff", "#53dfb0", "#ff7287", "#d7aa66"
 
-    _, label, unit, *mode = (
-        DEFAULT if e.get("binary") else SERIES.get(e["name"], DEFAULT)
-    )
+
+def threshold(name, kind):
+    if name == "path-loss" and kind == "close":
+        return "≤", 10
+    return LIMITS.get(name)
+
+
+def fmt(v):
+    if abs(v) >= 1_000_000:
+        return f"{v:.2g}".replace(".", ",")
+    return f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
+
+
+def scale(peak, integers):
+    """Choose 3–5 divisions where possible, keeping event counts integral."""
+    raw = max(peak, 1) / 4
+    base = 10 ** math.floor(math.log10(raw))
+    step = next(base * n for n in (1, 2, 2.5, 5, 10) if base * n >= raw)
+    if integers:
+        step = math.ceil(step)
+    return step, max(1, math.ceil(peak / step))
+
+
+def segments(data):
+    # Local observations normally arrive every 10 s. Leave holes for missed
+    # readings and show infrequent samples (such as TLS) as isolated dots.
+    segment = []
+    for point in data:
+        if segment and point[0] - segment[-1][0] > 15:
+            yield segment
+            segment = []
+        segment.append(point)
+    if segment:
+        yield segment
+
+
+def curve(im, data, x, y, top, bottom):
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+    # Supersample just the opacity masks, within the agent's memory budget.
+    shape = (im.width, bottom - top + 50)
+    size = (2 * shape[0], 2 * shape[1])
+    fill, stroke = (Image.new("L", size) for _ in range(2))
+    area, line = ImageDraw.Draw(fill), ImageDraw.Draw(stroke)
+    offset = top - 25
+    for group in segments(data):
+        pts = [(2 * x(t), 2 * (y(v) - offset)) for t, v in group]
+        if len(pts) == 1:
+            a, b = pts[0]
+            line.ellipse((a - 11, b - 11, a + 11, b + 11), fill=255)
+        else:
+            floor = 2 * (bottom - offset)
+            area.polygon([(pts[0][0], floor), *pts, (pts[-1][0], floor)], fill=255)
+            line.line(pts, fill=255, width=13, joint="curve")
+    stroke = stroke.resize(shape, Image.LANCZOS)
+    glow = stroke.filter(ImageFilter.GaussianBlur(8))
+    gradient = Image.linear_gradient("L").point(lambda v: 110 - v * 0.4)
+    area = ImageChops.multiply(fill.resize(shape), gradient.resize(shape))
+    mask = ImageChops.lighter(stroke, ImageChops.add(area, glow))
+    im.paste(BLUE, (0, offset, im.width, offset + mask.height), mask)
+    a, b = x(data[-1][0]), y(data[-1][1])
+    draw = ImageDraw.Draw(im)
+    draw.ellipse((a - 13, b - 13, a + 13, b + 13), BLUE, FG, width=4)
+
+
+def render(e):
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    fallback = e.get("binary") or e["name"] not in SERIES
+    name = None if fallback else e["name"]
+    _, label, unit, *mode = SERIES.get(name, DEFAULT)
     data = e["points"]
     end = int(e["when"])
     start = end - WINDOW
-    accent = {"close": "#67e3b2", "demo": "#ff824f"}.get(e["kind"], "#ff7457")
-    bg = "#10151c"
-    im = Image.new("RGB", (1120, 530), bg)
+    kind = e["kind"]
+    flag, bars = mode == ["flag"], mode == ["delta"]
+    limit = threshold(name, kind)
+    status, accent, tint = {
+        "open": ("Сбой", RED, "#3b222e"),
+        "repeat": ("Повтор", RED, "#3b222e"),
+        "close": ("Закрыт", GREEN, "#163832"),
+        "demo": ("Тест", BLUE, "#1a334b"),
+    }[kind]
+    backdrop = ImageOps.colorize(Image.linear_gradient("L"), "#171f30", "#0c111b")
+    im = backdrop.resize((1200, 750))
     d = ImageDraw.Draw(im)
     fonts = {}
 
-    def text(x, y, s, size, color="#eff3f6", bold=False, anchor="lm"):
+    def font(size, bold):
         key = (size, bold)
         if key not in fonts:
             fn = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
             f = Path(__file__).with_name(fn)
             fonts[key] = ImageFont.truetype(str(f) if f.exists() else fn, size)
-        d.text((x, y), str(s), font=fonts[key], fill=color, anchor=anchor)
+        return fonts[key]
 
-    def fmt(v):
-        return f"{v:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    def text(x, y, s, size, color=FG, bold=False, anchor="lm"):
+        d.text((x, y), s, font=font(size, bold), fill=color, anchor=anchor)
 
+    # Header and current value.
     for i in range(3):
-        x, y = 44 + 20 * i, 51 - 8 * i
+        a, b = 46 + 25 * i, 77 - 9 * i
         d.polygon(
-            [(x, y), (x + 10, y - 10), (x + 23, y - 10), (x + 13, y)], fill="#ff6929"
+            [(a, b), (a + 18, b - 18), (a + 36, b - 18), (a + 18, b)], fill="#ff672d"
         )
-    text(128, 39, "POLIVALKA    /    ALERTS", 20, "#afbdd0", True)
-    text(1076, 39, e["uid"], 21, accent, True, "rm")
-    text(42, 105, label, 36, bold=True)
-    last = data[-1][1]
-    value = fmt(last) + (" " + unit if unit else "")
-    if mode == ["delta"]:
-        value = "Σ " + fmt(sum(v for _, v in data)) + " за 15 мин"
-    text(1076, 105, value, 32, accent, True, "rm")
-    left, right, top, bottom = 108, 1066, 176, 446
+    if bars:
+        label = label.removesuffix(" за 10 с")
+    text(154, 59, label, 44, bold=True)
+    pill = 1152 - round(font(32, True).getlength(status)) - 84
+    d.rounded_rectangle((pill, 28, 1152, 92), radius=32, fill=tint)
+    d.ellipse((pill + 24, 51, pill + 42, 69), accent)
+    text(pill + 57, 59, status, 32, accent, True)
+
+    last_t, last = data[-1]
+    if flag:
+        *states, healthy = FLAGS.get(name, ("Отказ", "Норма", 1))
+        value = states[int(bool(last))]
+    elif bars:
+        value, unit = fmt(sum(v for _, v in data)), "за 15 мин"
+    else:
+        value = fmt(last)
+    available = 635 - font(44, True).getlength(unit)
+    size = min(110, int(110 * available / font(110, True).getlength(value)))
+    text(42, 215, value, size, FG, True, "ls")
+    unit_x = 64 + round(font(size, True).getlength(value))
+    text(unit_x, 215, unit, 44, MUTED, True, "ls")
+
+    legend = []
+    if end - last_t > 15 and not bars:
+        legend.append((MUTED, f"Замер {wall(last_t):%H:%M:%S}"))
+    if limit:
+        op, v = limit
+        key = "Возврат" if name == "path-loss" and kind == "close" else "Порог"
+        legend.append((AMBER, f"{key} {op} {fmt(v)} {unit}"))
+    if kind != "demo":
+        stamp = "%H:%M:%S" if e["start"] >= start else "%d.%m %H:%M"
+        legend.append((RED, "Начало " + wall(e["start"]).strftime(stamp)))
+    for i, (color, title) in enumerate(legend):
+        cy = 176 + 52 * i - 26 * (len(legend) - 1)
+        text(1152, cy, title, 32, MUTED, anchor="rm")
+        lx = 1132 - round(font(32, False).getlength(title))
+        if color == AMBER:
+            for j in range(3):
+                d.line((lx - 54 + j * 20, cy, lx - 42 + j * 20, cy), color, width=4)
+        elif color == RED and e["start"] >= start:
+            d.line((lx - 24, cy - 14, lx - 24, cy + 14), color, width=4)
+            d.ellipse((lx - 31, cy - 16, lx - 17, cy - 2), color)
+
+    # Grid and incident marker. The tint extends to notification time, which
+    # can include the confirmation period after the metric recovered.
+    top, bottom, right = 283, 573, 1100
     peak = max(v for _, v in data)
-    high = 1 if mode == ["flag"] else max(peak, 1)
-    if high > 4:
-        base = 10 ** max(0, math.floor(math.log10(high)) - 1)
-        high = math.ceil(high / base) * base
+    step, count = scale(max(peak, limit[1] if limit else 0), bars or unit == "шт")
+    ticks = states if flag else [fmt(step * i) for i in range(count + 1)]
+    left = 70 + round(max(font(31, False).getlength(s) for s in ticks))
 
     def x(t):
         return round(left + (t - start) / WINDOW * (right - left))
 
     def y(v):
-        return round(bottom - (bottom - top) * v / high)
+        if flag:
+            return top + 60 if v else bottom - 60
+        return round(bottom - (bottom - top) * v / (step * count))
 
-    if e["kind"] != "demo":
-        x0 = max(left, min(right - 3, x(e["start"])))
-        d.rectangle((x0, top, right, bottom), fill="#261e24")
-        d.line((x0, top, x0, bottom), fill="#b8594d", width=2)
-    for i in range(3):
-        val = high * i / 2
-        d.line((left, y(val), right, y(val)), fill="#344051", width=2)
-        if i != 1 or (mode != ["flag"] and (mode != ["delta"] or high % 2 == 0)):
-            text(left - 20, y(val), fmt(val), 19, "#a9b8cd", anchor="rm")
+    if kind != "demo":
+        x0 = max(left, min(right, x(e["start"])))
+        d.rectangle((x0, top, right, bottom), fill="#281e2c")
     for i in range(6):
-        t = start + 180 * i
-        text(x(t), 490, wall(t).strftime("%H:%M"), 20, "#abbad0", anchor="mm")
-    prev = None
-    for t, v in data:
-        px, py = x(t), y(v)
-        if mode == ["delta"]:
-            d.rectangle(
-                (px - 4, py - 1, px + 4, bottom + 1), fill=accent if v else "#556373"
-            )
-            continue
-        if prev is not None and t - prev[0] <= 23:
-            a, b = x(prev[0]), y(prev[1])
-            coords = [a, b, px, b, px, py] if mode == ["flag"] else [a, b, px, py]
-            d.line(coords, fill=accent, width=5)
-        else:
-            d.ellipse((px - 3, py - 3, px + 3, py + 3), fill=accent)
-        prev = (t, v)
-    if mode != ["delta"]:
-        d.ellipse(
-            (px - 8, py - 8, px + 8, py + 8), fill=accent, outline="#FFFFFF", width=2
-        )
+        t = start + WINDOW * i // 5
+        d.line((x(t), top, x(t), bottom), "#252e3d", width=2)
+        text(x(t), 625, f"{wall(t):%H:%M}", 32, MUTED, anchor="mm")
+    for i, tick in enumerate(ticks):
+        ty = y(step * i)
+        d.line((left, ty, right, ty), "#2d3747", width=2)
+        text(left - 24, ty, tick, 31, MUTED, anchor="rm")
+    if limit:
+        ty = y(limit[1])
+        for a in range(left, right, 28):
+            d.line((a, ty, min(right, a + 16), ty), AMBER, width=3)
+    if kind != "demo" and e["start"] >= start:
+        d.line((x0, top - 12, x0, bottom), RED, width=3)
+        d.ellipse((x0 - 7, top - 14, x0 + 7, top), RED)
+
+    if flag:
+        for group in segments(data):
+            for i, (t, v) in enumerate(group):
+                state = int(bool(v))
+                ty = y(state)
+                color = GREEN if state == healthy else RED
+                a = x(t)
+                b = x(group[i + 1][0]) if i + 1 < len(group) else a + 7
+                d.rounded_rectangle(
+                    (a, ty - 26, max(a + 1, b - 2), ty + 26), radius=3, fill=color
+                )
+    elif bars:
+        for t, v in data:
+            a = x(t)
+            d.rectangle((a - 4, y(v) - 2, a + 4, bottom + 2), BLUE if v else "#7588a0")
+    else:
+        curve(im, data, x, y, top, bottom)
+
+    d.line((48, 670, 1152, 670), "#252e3d", width=2)
+    text(48, 708, e["uid"], 29, MUTED, True)
+    period = "Шаг 10 с" if bars else "15 мин"
+    text(1152, 708, f"{period}   ·   МСК", 29, MUTED, anchor="rm")
     buf = io.BytesIO()
-    im.save(buf, format="JPEG", quality=92, subsampling=0)
+    im.save(buf, format="JPEG", quality=93, subsampling=0)
     return buf.getvalue()
