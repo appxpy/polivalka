@@ -62,15 +62,22 @@ curl -fsS --max-time 5 http://127.0.0.1:18428/health
 '
 
 for host in "$us" "$ru"; do
-    tar --no-xattrs -czf - agent/{checks,watch,measure,bot,cards,incidents}.py systemd/pv-watch.service |
+    tar --no-xattrs -czf - agent/{checks,watch,measure,bot,cards,incidents}.py \
+        agent/fonts/{Manrope.ttf,Manrope-OFL.txt,IBMPlexMono-Medium.ttf,IBMPlexMono-OFL.txt} \
+        systemd/pv-watch.service |
     remote "$host" 'set -eu
     cd /opt/pv-watch
     tar xzf -
-    install -d -m755 /usr/local/lib/pv-watch
+    install -d -m755 /usr/local/lib/pv-watch /usr/local/lib/pv-watch/fonts
+    install -m644 agent/fonts/Manrope.ttf agent/fonts/Manrope-OFL.txt \
+        agent/fonts/IBMPlexMono-Medium.ttf agent/fonts/IBMPlexMono-OFL.txt /usr/local/lib/pv-watch/fonts/
     install -m644 agent/checks.py agent/watch.py agent/measure.py agent/bot.py agent/cards.py agent/incidents.py /usr/local/lib/pv-watch/
     install -m644 systemd/pv-watch.service /etc/systemd/system/
     cd /usr/local/lib/pv-watch
     python3 -BE -c "from PIL import Image,ImageFont; ImageFont.truetype(\"DejaVuSans.ttf\",18); ImageFont.truetype(\"DejaVuSans-Bold.ttf\",18)"
+    python3 -BE -c "import cards
+assert cards.card_font(32, 680).getname()[0] == \"Manrope\"
+assert cards.card_font(32, 550, mono=True).getname()[0] == \"IBM Plex Mono\""
     systemctl daemon-reload
     systemctl enable pv-watch
     systemctl restart pv-watch

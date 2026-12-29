@@ -17,6 +17,17 @@ except ImportError:
 
 
 class ChartData(unittest.TestCase):
+    def test_bundled_fonts_and_licenses_without_pillow(self):
+        root = Path(cards.__file__).with_name("fonts")
+        for name, family in (
+            ("Manrope", "Manrope"),
+            ("IBMPlexMono-Medium", "IBMPlexMono"),
+        ):
+            with (root / (name + ".ttf")).open("rb") as font:
+                self.assertEqual(font.read(4), b"\x00\x01\x00\x00")
+            license_text = (root / (family + "-OFL.txt")).read_text(encoding="utf-8")
+            self.assertIn("SIL OPEN FONT LICENSE Version 1.1", license_text)
+
     def test_limits_match_rule_and_units(self):
         self.assertEqual(cards.threshold("path-loss", "open"), ("≥", 30))
         self.assertEqual(cards.threshold("path-loss", "close"), ("≤", 10))
@@ -50,14 +61,24 @@ class ChartData(unittest.TestCase):
 
 @unittest.skipIf(Image is None, "Pillow unavailable")
 class CardRendering(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        for fn in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
-            path = Path(cards.__file__).with_name(fn)
-            try:
-                ImageFont.truetype(str(path) if path.exists() else fn, 20)
-            except OSError:
-                raise unittest.SkipTest("DejaVu Sans unavailable")
+    def test_panel_fonts_and_tabular_digits(self):
+        face = cards.card_font(36, 650)
+        self.assertEqual(face.getname()[0], "Manrope")
+        mono = cards.card_font(36, 550, mono=True)
+        self.assertEqual(mono.getname()[0], "IBM Plex Mono")
+        self.assertEqual(mono.getlength("11:11"), mono.getlength("20:55"))
+        self.assertEqual(cards.fmt(1257), "1 257")
+
+    def test_fonts_can_fall_back_independently(self):
+        for weight, mono, expected in [
+            (680, False, "DejaVuSans-Bold.ttf"),
+            (550, True, "DejaVuSans.ttf"),
+        ]:
+            with patch.object(
+                ImageFont, "truetype", side_effect=[OSError, "fallback"]
+            ) as load:
+                self.assertEqual(cards.card_font(30, weight, mono), "fallback")
+                self.assertEqual(Path(load.call_args.args[0]).name, expected)
 
     def render(self, name, points, **kw):
         event = {
@@ -87,10 +108,12 @@ class CardRendering(unittest.TestCase):
     def test_rule_and_binary_fallback(self):
         labels = self.render("path-loss", [[990, 35], [1000, 37.5]])
         self.assertIn("37,5", labels)
-        self.assertIn("Порог ≥ 30 %", labels)
+        self.assertIn("Порог", labels)
+        self.assertIn("≥ 30 %", labels)
         labels = self.render("path-loss", [[1000, 1]], binary=True)
         self.assertEqual(labels[2], "Отказ")
-        self.assertNotIn("Порог ≥ 30 %", labels)
+        self.assertNotIn("Порог", labels)
+        self.assertNotIn("≥ 30 %", labels)
         self.assertNotIn("%", labels)
 
     def test_states_have_different_polarity(self):
@@ -102,7 +125,8 @@ class CardRendering(unittest.TestCase):
         labels = self.render("api-errors", [[980, 3], [990, 0], [1000, 2]])
         self.assertEqual(labels[2:4], ["5", "за 15 мин"])
         labels = self.render("cert-site", [[600, 7]], kind="repeat", start=1)
-        self.assertTrue(any(text.startswith("Замер ") for text in labels))
+        self.assertIn("Замер", labels)
+        self.assertIn("03:10:00", labels)
 
     def test_curve_and_fill_do_not_cross_gap(self):
         image = Image.new("RGB", (200, 150))
