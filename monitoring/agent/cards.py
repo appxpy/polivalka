@@ -204,7 +204,7 @@ def threshold(name, kind):
 def fmt(v):
     if abs(v) >= 1_000_000:
         return f"{v:.2g}".replace(".", ",")
-    return f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
+    return f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", " ").replace(".", ",")
 
 
 def scale(peak, integers):
@@ -259,8 +259,25 @@ def curve(im, data, x, y, top, bottom):
     draw.ellipse((a - 13, b - 13, a + 13, b + 13), BLUE, FG, width=4)
 
 
+def card_font(size, weight, mono=False):
+    """Use the same local typefaces as the panel, with the original fallback."""
+    from PIL import ImageFont
+
+    root = Path(__file__).parent
+    name = "IBMPlexMono-Medium.ttf" if mono else "Manrope.ttf"
+    try:
+        face = ImageFont.truetype(str(root / "fonts" / name), size)
+        if not mono:
+            face.set_variation_by_axes([weight])
+        return face
+    except (OSError, ValueError, AttributeError):
+        name = "DejaVuSans-Bold.ttf" if weight >= 650 else "DejaVuSans.ttf"
+        path = root / name
+        return ImageFont.truetype(str(path) if path.exists() else name, size)
+
+
 def render(e):
-    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from PIL import Image, ImageDraw, ImageOps
 
     fallback = e.get("binary") or e["name"] not in SERIES
     name = None if fallback else e["name"]
@@ -282,16 +299,14 @@ def render(e):
     d = ImageDraw.Draw(im)
     fonts = {}
 
-    def font(size, bold):
-        key = (size, bold)
+    def font(size, weight=550, mono=False):
+        key = (size, weight, mono)
         if key not in fonts:
-            fn = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
-            f = Path(__file__).with_name(fn)
-            fonts[key] = ImageFont.truetype(str(f) if f.exists() else fn, size)
+            fonts[key] = card_font(*key)
         return fonts[key]
 
-    def text(x, y, s, size, color=FG, bold=False, anchor="lm"):
-        d.text((x, y), s, font=font(size, bold), fill=color, anchor=anchor)
+    def text(x, y, s, size, color=FG, weight=550, anchor="lm", mono=False):
+        d.text((x, y), s, font=font(size, weight, mono), fill=color, anchor=anchor)
 
     # Header and current value.
     for i in range(3):
@@ -301,11 +316,11 @@ def render(e):
         )
     if bars:
         label = label.removesuffix(" за 10 с")
-    text(154, 59, label, 44, bold=True)
-    pill = 1152 - round(font(32, True).getlength(status)) - 84
-    d.rounded_rectangle((pill, 28, 1152, 92), radius=32, fill=tint)
+    text(154, 57, label, 48, weight=680)
+    pill = 1152 - round(font(34, 650).getlength(status)) - 84
+    d.rounded_rectangle((pill, 27, 1152, 93), radius=33, fill=tint)
     d.ellipse((pill + 24, 51, pill + 42, 69), accent)
-    text(pill + 57, 59, status, 32, accent, True)
+    text(pill + 57, 58, status, 34, accent, 650)
 
     last_t, last = data[-1]
     if flag:
@@ -315,32 +330,33 @@ def render(e):
         value, unit = fmt(sum(v for _, v in data)), "за 15 мин"
     else:
         value = fmt(last)
-    available = 635 - font(44, True).getlength(unit)
-    size = min(110, int(110 * available / font(110, True).getlength(value)))
-    text(42, 215, value, size, FG, True, "ls")
-    unit_x = 64 + round(font(size, True).getlength(value))
-    text(unit_x, 215, unit, 44, MUTED, True, "ls")
+    unit_size = 42 if bars else 54
+    available = 630 - font(unit_size, 600).getlength(unit)
+    size = min(116, int(116 * available / font(116, 650).getlength(value)))
+    text(44, 216, value, size, FG, 650, "ls")
+    unit_x = 62 + round(font(size, 650).getlength(value))
+    text(unit_x, 216, unit, unit_size, MUTED, 600, "ls")
 
     legend = []
     if end - last_t > 15 and not bars:
-        legend.append((MUTED, f"Замер {wall(last_t):%H:%M:%S}"))
+        legend.append((MUTED, "Замер", f"{wall(last_t):%H:%M:%S}"))
     if limit:
         op, v = limit
         key = "Возврат" if name == "path-loss" and kind == "close" else "Порог"
-        legend.append((AMBER, f"{key} {op} {fmt(v)} {unit}"))
+        legend.append((AMBER, key, f"{op} {fmt(v)} {unit}"))
     if kind != "demo":
         stamp = "%H:%M:%S" if e["start"] >= start else "%d.%m %H:%M"
-        legend.append((RED, "Начало " + wall(e["start"]).strftime(stamp)))
-    for i, (color, title) in enumerate(legend):
-        cy = 176 + 52 * i - 26 * (len(legend) - 1)
-        text(1152, cy, title, 32, MUTED, anchor="rm")
-        lx = 1132 - round(font(32, False).getlength(title))
+        legend.append((RED, "Начало", wall(e["start"]).strftime(stamp)))
+    for i, (color, title, detail) in enumerate(legend):
+        cy = 174 + 52 * i - 26 * (len(legend) - 1)
+        text(777, cy - 1, title, 34, MUTED)
+        text(1152, cy, detail, 32, "#ccd6e5", anchor="rm", mono=True)
         if color == AMBER:
             for j in range(3):
-                d.line((lx - 54 + j * 20, cy, lx - 42 + j * 20, cy), color, width=4)
+                d.line((709 + j * 18, cy, 720 + j * 18, cy), color, width=4)
         elif color == RED and e["start"] >= start:
-            d.line((lx - 24, cy - 14, lx - 24, cy + 14), color, width=4)
-            d.ellipse((lx - 31, cy - 16, lx - 17, cy - 2), color)
+            d.line((733, cy - 14, 733, cy + 14), color, width=4)
+            d.ellipse((726, cy - 16, 740, cy - 2), color)
 
     # Grid and incident marker. The tint extends to notification time, which
     # can include the confirmation period after the metric recovered.
@@ -348,7 +364,7 @@ def render(e):
     peak = max(v for _, v in data)
     step, count = scale(max(peak, limit[1] if limit else 0), bars or unit == "шт")
     ticks = states if flag else [fmt(step * i) for i in range(count + 1)]
-    left = 70 + round(max(font(31, False).getlength(s) for s in ticks))
+    left = 70 + round(max(font(32, mono=not flag).getlength(s) for s in ticks))
 
     def x(t):
         return round(left + (t - start) / WINDOW * (right - left))
@@ -364,11 +380,11 @@ def render(e):
     for i in range(6):
         t = start + WINDOW * i // 5
         d.line((x(t), top, x(t), bottom), "#252e3d", width=2)
-        text(x(t), 625, f"{wall(t):%H:%M}", 32, MUTED, anchor="mm")
+        text(x(t), 625, f"{wall(t):%H:%M}", 32, MUTED, anchor="mm", mono=True)
     for i, tick in enumerate(ticks):
         ty = y(step * i)
         d.line((left, ty, right, ty), "#2d3747", width=2)
-        text(left - 24, ty, tick, 31, MUTED, anchor="rm")
+        text(left - 24, ty, tick, 32, MUTED, anchor="rm", mono=not flag)
     if limit:
         ty = y(limit[1])
         for a in range(left, right, 28):
@@ -396,9 +412,9 @@ def render(e):
         curve(im, data, x, y, top, bottom)
 
     d.line((48, 670, 1152, 670), "#252e3d", width=2)
-    text(48, 708, e["uid"], 29, MUTED, True)
+    text(48, 708, e["uid"], 29, MUTED, mono=True)
     period = "Шаг 10 с" if bars else "15 мин"
-    text(1152, 708, f"{period}   ·   МСК", 29, MUTED, anchor="rm")
+    text(1152, 708, f"{period}  ·  МСК", 29, MUTED, anchor="rm", mono=True)
     buf = io.BytesIO()
     im.save(buf, format="JPEG", quality=93, subsampling=0)
     return buf.getvalue()
