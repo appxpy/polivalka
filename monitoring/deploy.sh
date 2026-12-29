@@ -15,7 +15,7 @@ python3 -m unittest discover -s agent
 for host in "$us" "$ru"; do
     remote "$host" 'set -eu; cd /opt/pv-watch; test -s watch.env; test -x /usr/bin/python3'
 done
-remote "$us" 'cd /opt/pv-watch && test -s grafana.env && docker compose version'
+remote "$us" 'cd /opt/pv-watch && test -s grafana.env && grep -Eq "^TG_OWNER=[0-9]+$" watch.env && grep -Eq "^TG_CONTROL=[0-9]+$" watch.env && docker compose version'
 
 # Install only known, non-secret files. Never pass env values through the terminal.
 tar --no-xattrs -czf - compose.yaml provisioning/{dashboards,datasources}/polivalka.yaml provisioning/{plugins,alerting}/.keep boards/pv-{live,ops}.json systemd/pv-grafana.{service,socket.in} |
@@ -62,13 +62,15 @@ curl -fsS --max-time 5 http://127.0.0.1:18428/health
 '
 
 for host in "$us" "$ru"; do
-    tar --no-xattrs -czf - agent/{checks,watch,measure}.py systemd/pv-watch.service |
+    tar --no-xattrs -czf - agent/{checks,watch,measure,bot,cards,incidents}.py systemd/pv-watch.service |
     remote "$host" 'set -eu
     cd /opt/pv-watch
     tar xzf -
     install -d -m755 /usr/local/lib/pv-watch
-    install -m644 agent/checks.py agent/watch.py agent/measure.py /usr/local/lib/pv-watch/
+    install -m644 agent/checks.py agent/watch.py agent/measure.py agent/bot.py agent/cards.py agent/incidents.py /usr/local/lib/pv-watch/
     install -m644 systemd/pv-watch.service /etc/systemd/system/
+    cd /usr/local/lib/pv-watch
+    python3 -BE -c "from PIL import Image,ImageFont; ImageFont.truetype(\"DejaVuSans.ttf\",18); ImageFont.truetype(\"DejaVuSans-Bold.ttf\",18)"
     systemctl daemon-reload
     systemctl enable pv-watch
     systemctl restart pv-watch
