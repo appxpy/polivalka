@@ -11,6 +11,7 @@ from pathlib import Path
 class Batch:
     def __init__(self, zone, now):
         self.zone, self.now, self.lines = zone, now, []
+        self.latest = {}
 
     def put(self, metric, value, at=None, **tags):
         if value is None or not math.isfinite(value):
@@ -24,6 +25,11 @@ class Batch:
             return
         label = ",".join(f'{k}="{v}"' for k, v in labels.items())
         stamp = self.now if at is None else at
+        if not tags or "target" in tags or "channel" in tags:
+            self.latest[
+                metric
+                + ("." + tags.get("target", tags.get("channel", "")) if tags else "")
+            ] = value
         self.lines.append(f"pv_{metric}{{{label}}} {value} {int(stamp)}\n")
 
     def encode(self):
@@ -249,6 +255,7 @@ class Device:
                 put("pwm", servo["pwm"], channel=label)
                 put("last_us", servo["lastUs"], channel=label)
         alarm("tank", dev["empty"], 20, "Сработала блокировка по воде")
+        batch.latest["device_fault"] = int(dev["phase"] == "fault")
         alarm("fault", dev["phase"] == "fault", 0, "Контроллер в состоянии ошибки")
         alarm("run", dev["pump"], 310, "Сигнал насоса активен более 310 секунд")
         alarm("clock", not dev["clock"], 300, "Часы контроллера не синхронизированы")
@@ -272,6 +279,9 @@ class Device:
                 f"Проверь щуп грунта {ch}",
                 "Нет сигнала или АЦП у границы диапазона",
             )
+        batch.latest["air_valid"] = int(
+            last["humidity"] is not None and last["temperature"] is not None
+        )
         alarm(
             "air",
             last["humidity"] is None or last["temperature"] is None,

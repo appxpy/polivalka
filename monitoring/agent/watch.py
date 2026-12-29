@@ -13,14 +13,15 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import bot
+import cards
+import incidents
+from bot import opener, telegram
 from checks import (
     Alarms,
     Delivery,
     PublicChecks,
     check_certificate,
-    opener,
-    send,
-    telegram,
 )
 from measure import Batch, Device, Host
 
@@ -47,7 +48,10 @@ def fetch(url, data=None, key=None, timeout=3):
     with opener.open(
         urllib.request.Request(url, data, headers), timeout=timeout
     ) as resp:
-        return resp.read(262144)
+        data = resp.read(262144)
+        if url == PEER_URL and "X-PV-Mutes" in resp.headers:
+            data += b"\n" + resp.headers["X-PV-Mutes"].encode()
+        return data
 
 
 class Receiver(BaseHTTPRequestHandler):
@@ -58,7 +62,7 @@ class Receiver(BaseHTTPRequestHandler):
         global last_peer, peer_tg
         if (
             self.client_address[0] != os.environ["SOURCE_ADDRESS"]
-            or self.path not in ("/report", "/notify")
+            or self.path not in ("/report", "/event")
             or not hmac.compare_digest(
                 self.headers.get("Authorization", "").encode(),
                 ("Bearer " + PEER).encode(),
@@ -69,24 +73,18 @@ class Receiver(BaseHTTPRequestHandler):
         if not length.isdigit() or len(length) > 6 or not 1 <= int(length) <= 196608:
             return self.send_error(413)
         payload = self.rfile.read(int(length))
-        if self.path == "/notify":
+        if self.path == "/event":
             try:
-                data = json.loads(payload)
-                text, quiet = data["text"], data["quiet"]
-                if (
-                    not isinstance(text, str)
-                    or len(text) > 1500
-                    or not isinstance(quiet, bool)
-                    or not text.startswith("<b>")
-                ):
-                    raise ValueError()
-            except (KeyError, ValueError, TypeError):
+                e = json.loads(payload)
+                incidents.validate(e)
+                uid = incidents.accept(self.server.incidents, e)
+            except (ValueError, TypeError, KeyError, OverflowError):
                 return self.send_error(400)
-            if not send(text, quiet):
+            except sqlite3.Error:
                 return self.send_error(503)
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(b"sent")
+            self.wfile.write(uid.encode())
             return
         if len(payload) != int(length) or not all(
             s.startswith(b"pv_") for s in payload.splitlines()
@@ -107,12 +105,19 @@ class Receiver(BaseHTTPRequestHandler):
         ):
             return self.send_error(503)
         self.send_response(200)
+        self.send_header(
+            "X-PV-Mutes", ",".join(sorted(incidents.muted(self.server.incidents)))
+        )
         self.end_headers()
         self.wfile.write(b"ready" if tg_ok else b"telegram-error")
 
 
 class ReceiverServer(HTTPServer):
     # A restarting tunnel need not be up when systemd starts the service.
+    def serve_forever(self):
+        self.incidents = incidents.connect("watch.sqlite")
+        super().serve_forever()
+
     def server_bind(self):
         self.socket.setsockopt(socket.IPPROTO_IP, 15, 1)  # Linux IP_FREEBIND
         super().server_bind()
@@ -183,8 +188,13 @@ def push(db):
         fetch(IMPORT, data)
     else:
         reply = fetch(PEER_URL, data, PEER, 5)
+        reply, sep, settings = reply.partition(b"\n")
         if reply not in (b"ready", b"telegram-error"):
             raise ValueError("invalid peer reply")
+        if sep:
+            silences = set(filter(None, settings.decode().split(",")))
+            if silences != incidents.muted(db):
+                incidents.set_mutes(db, silences)
         peer_tg = reply == b"ready"
     db.execute("DELETE FROM spool WHERE id<=?", (rows[-1][0],))
     db.commit()
@@ -200,8 +210,10 @@ def main():
     delivery = Delivery(db)
     checks = Alarms(db, ZONE, delivery.enqueue)
     alarm = checks.check
+    bot.run_worker("watch.sqlite", bot.dispatch_one)
     device, host = Device(), Host()
     if ZONE == "us":
+        bot.run_worker("watch.sqlite", bot.poll)
         server = ReceiverServer((SINK, 18429), Receiver)
         threading.Thread(target=server.serve_forever, daemon=True).start()
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=8)
@@ -219,6 +231,7 @@ def main():
     tick = 0
     while True:
         last_tick = time.monotonic()
+        checks.conditions.clear()
         batch = Batch(ZONE, int(time.time() * 1000))
         put = batch.put
         put("collector_timestamp_seconds", int(time.time()))
@@ -283,7 +296,11 @@ def main():
                 ]:
                     put("probe_" + name, val, target=k)
             if ZONE == "ru" and k == "site":
-                alarm(k, not up, 50, "Локальная проверка веб-панели", clear=40)
+                alarm(k, not up, 50, "Сайт · проверка ответа", clear=40)
+        batch.latest["public_success"] = (
+            100 * sum(bool(r and r[0]) for r in results.values()) / len(results)
+        )
+        batch.latest["peer_telegram"] = int(peer_tg)
         if ZONE == "us":
             public.observe(batch.now / 1000, results, lost, put)
         for k, f in certs.items():
@@ -298,19 +315,21 @@ def main():
                 "peer",
                 age > 55,
                 15,
-                "Перестали поступать метрики из России",
+                "Прервалась передача метрик",
                 f"Нет пакетов {int(age)} с",
             )
         alarm(
             "peer-tg",
             not peer_tg,
             600,
-            "Вторая точка не может связаться с Telegram",
+            "Нестабильная связь с Telegram",
             clear=130,
         )
         put(
             "notifications_pending",
-            db.execute("SELECT count(*) FROM outbox").fetchone()[0],
+            db.execute(
+                "SELECT (select count(*) from outbox)+(select count(*) from notices)"
+            ).fetchone()[0],
         )
         put("incidents", checks.count())
         put("spool", db.execute("SELECT count(*) FROM spool").fetchone()[0])
@@ -335,8 +354,8 @@ def main():
                 "upload",
                 not ok,
                 60,
-                "Нет подтверждения записи метрик в США",
-                "Данные временно сохраняются в России.",
+                "Прервалась передача метрик",
+                "Измерения сохраняются в локальной очереди.",
             )
         else:
             alarm(
@@ -345,6 +364,7 @@ def main():
                 60,
                 "Хранилище метрик не принимает данные",
             )
+        cards.keep(db, batch, checks.conditions)
         delivery.flush()
         tick += 1
         time.sleep(max(0.1, 10 - (time.monotonic() - last_tick)))
