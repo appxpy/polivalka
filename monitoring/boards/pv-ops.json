@@ -73,7 +73,7 @@
         "w": 4,
         "h": 3
       },
-      "description": "Проверка сайта и Grafana ожидает HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
+      "description": "Один повтор при отсутствии ответа. Сайт и Grafana должны вернуть HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -141,7 +141,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "last_over_time(pv_probe_up{zone=\"us\",target=\"site\"}[50s])",
+          "expr": "last_over_time(pv_probe_confirmed_up{zone=\"us\",target=\"site\"}[50s])",
           "legendFormat": "Поливалка",
           "range": false,
           "instant": true,
@@ -160,7 +160,7 @@
         "w": 4,
         "h": 3
       },
-      "description": "Проверка сайта и Grafana ожидает HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
+      "description": "Один повтор при отсутствии ответа. Сайт и Grafana должны вернуть HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -228,7 +228,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "last_over_time(pv_probe_up{zone=\"us\",target=\"api\"}[50s])",
+          "expr": "last_over_time(pv_probe_confirmed_up{zone=\"us\",target=\"api\"}[50s])",
           "legendFormat": "API",
           "range": false,
           "instant": true,
@@ -247,7 +247,7 @@
         "w": 4,
         "h": 3
       },
-      "description": "Проверка сайта и Grafana ожидает HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
+      "description": "Один повтор при отсутствии ответа. Сайт и Grafana должны вернуть HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -315,7 +315,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "last_over_time(pv_probe_up{zone=\"us\",target=\"mcp\"}[50s])",
+          "expr": "last_over_time(pv_probe_confirmed_up{zone=\"us\",target=\"mcp\"}[50s])",
           "legendFormat": "MCP",
           "range": false,
           "instant": true,
@@ -334,7 +334,7 @@
         "w": 4,
         "h": 3
       },
-      "description": "Проверка сайта и Grafana ожидает HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
+      "description": "Один повтор при отсутствии ответа. Сайт и Grafana должны вернуть HTTP 200 и корректное содержимое. Для API и MCP без ключа ожидается 401.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -402,7 +402,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "last_over_time(pv_probe_up{zone=\"us\",target=\"grafana\"}[50s])",
+          "expr": "last_over_time(pv_probe_confirmed_up{zone=\"us\",target=\"grafana\"}[50s])",
           "legendFormat": "Grafana",
           "range": false,
           "instant": true,
@@ -1111,15 +1111,237 @@
     },
     {
       "id": 12,
+      "type": "timeseries",
+      "title": "США   /   без HTTP-ответа с первой попытки",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Общая доля запросов, для которых не удалось получить ответ. Включает ошибки DNS, соединения, TLS и чтения. Тревога от 30%, восстановление при 10% и ниже.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pv-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pv-metrics"
+          },
+          "refId": "A",
+          "expr": "pv_path_loss_pct{zone=\"us\"}",
+          "legendFormat": "Доля за 5 мин",
+          "range": true,
+          "instant": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ],
+      "maxDataPoints": 850,
+      "interval": "10s",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "axisColorMode": "text",
+            "axisCenteredZero": false,
+            "axisBorderShow": false,
+            "drawStyle": "line",
+            "barAlignment": 0,
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "spanNulls": false,
+            "showPoints": "never",
+            "pointSize": 3,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "hideFrom": {
+              "viz": false,
+              "legend": false,
+              "tooltip": false
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB55C"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "США   /   доступность с одной повторной попыткой",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Если ответа нет, проверяем ещё раз. Неверный HTTP-код или содержимое фиксируются сразу. Для сравнения выше приведён результат первой попытки.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pv-metrics"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "pv-metrics"
+          },
+          "refId": "A",
+          "expr": "100 * avg_over_time(pv_probe_confirmed_up{zone=\"us\"}[5m])",
+          "legendFormat": "{{target}}",
+          "range": true,
+          "instant": false,
+          "editorMode": "code",
+          "format": "time_series"
+        }
+      ],
+      "maxDataPoints": 850,
+      "interval": "10s",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "axisColorMode": "text",
+            "axisCenteredZero": false,
+            "axisBorderShow": false,
+            "drawStyle": "line",
+            "barAlignment": 0,
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "spanNulls": false,
+            "showPoints": "never",
+            "pointSize": 3,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "hideFrom": {
+              "viz": false,
+              "legend": false,
+              "tooltip": false
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
       "type": "stat",
       "title": "TLS  ·  Сайт",
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 29,
         "w": 8,
         "h": 3
       },
-      "description": "Проверка цепочки доверия и срока действия каждые 5 минут. −1 означает ошибку.",
+      "description": "Последняя проверка за 30 минут. При сетевой ошибке повторяем через минуту. −1 означает ошибку проверки сертификата.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -1179,7 +1401,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "min_over_time(pv_tls_days{target=\"site\"}[12m])",
+          "expr": "(last_over_time(pv_tls_days{target=\"site\"}[30m]) and (last_over_time(pv_tls_verified{target=\"site\"}[30m]) == 1)) or ((last_over_time(pv_tls_verified{target=\"site\"}[30m]) == 0) - 1)",
           "legendFormat": "TLS  ·  Сайт",
           "range": false,
           "instant": true,
@@ -1189,16 +1411,16 @@
       ]
     },
     {
-      "id": 13,
+      "id": 15,
       "type": "stat",
       "title": "TLS  ·  ESP32 / WSS",
       "gridPos": {
         "x": 8,
-        "y": 21,
+        "y": 29,
         "w": 8,
         "h": 3
       },
-      "description": "Проверка цепочки доверия и срока действия каждые 5 минут. −1 означает ошибку.",
+      "description": "Последняя проверка за 30 минут. При сетевой ошибке повторяем через минуту. −1 означает ошибку проверки сертификата.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -1258,7 +1480,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "min_over_time(pv_tls_days{target=\"wss\"}[12m])",
+          "expr": "(last_over_time(pv_tls_days{target=\"wss\"}[30m]) and (last_over_time(pv_tls_verified{target=\"wss\"}[30m]) == 1)) or ((last_over_time(pv_tls_verified{target=\"wss\"}[30m]) == 0) - 1)",
           "legendFormat": "TLS  ·  ESP32 / WSS",
           "range": false,
           "instant": true,
@@ -1268,16 +1490,16 @@
       ]
     },
     {
-      "id": 14,
+      "id": 16,
       "type": "stat",
       "title": "TLS  ·  Grafana",
       "gridPos": {
         "x": 16,
-        "y": 21,
+        "y": 29,
         "w": 8,
         "h": 3
       },
-      "description": "Проверка цепочки доверия и срока действия каждые 5 минут. −1 означает ошибку.",
+      "description": "Последняя проверка за 30 минут. При сетевой ошибке повторяем через минуту. −1 означает ошибку проверки сертификата.",
       "datasource": {
         "type": "prometheus",
         "uid": "pv-metrics"
@@ -1337,7 +1559,7 @@
             "uid": "pv-metrics"
           },
           "refId": "A",
-          "expr": "min_over_time(pv_tls_days{target=\"grafana\"}[12m])",
+          "expr": "(last_over_time(pv_tls_days{target=\"grafana\"}[30m]) and (last_over_time(pv_tls_verified{target=\"grafana\"}[30m]) == 1)) or ((last_over_time(pv_tls_verified{target=\"grafana\"}[30m]) == 0) - 1)",
           "legendFormat": "TLS  ·  Grafana",
           "range": false,
           "instant": true,
@@ -1347,12 +1569,12 @@
       ]
     },
     {
-      "id": 15,
+      "id": 17,
       "type": "row",
       "title": "02    /    Уведомления    ·    взаимный контроль",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 32,
         "w": 24,
         "h": 1
       },
@@ -1360,12 +1582,12 @@
       "panels": []
     },
     {
-      "id": 16,
+      "id": 18,
       "type": "stat",
       "title": "Агент  ·  Россия",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 33,
         "w": 4,
         "h": 3
       },
@@ -1439,12 +1661,12 @@
       ]
     },
     {
-      "id": 17,
+      "id": 19,
       "type": "stat",
       "title": "Telegram  ·  Россия",
       "gridPos": {
         "x": 4,
-        "y": 25,
+        "y": 33,
         "w": 4,
         "h": 3
       },
@@ -1526,12 +1748,12 @@
       ]
     },
     {
-      "id": 18,
+      "id": 20,
       "type": "stat",
       "title": "Алерты  ·  Россия",
       "gridPos": {
         "x": 8,
-        "y": 25,
+        "y": 33,
         "w": 4,
         "h": 3
       },
@@ -1608,12 +1830,12 @@
       ]
     },
     {
-      "id": 19,
+      "id": 21,
       "type": "stat",
       "title": "Агент  ·  США",
       "gridPos": {
         "x": 12,
-        "y": 25,
+        "y": 33,
         "w": 4,
         "h": 3
       },
@@ -1687,12 +1909,12 @@
       ]
     },
     {
-      "id": 20,
+      "id": 22,
       "type": "stat",
       "title": "Telegram  ·  США",
       "gridPos": {
         "x": 16,
-        "y": 25,
+        "y": 33,
         "w": 4,
         "h": 3
       },
@@ -1774,12 +1996,12 @@
       ]
     },
     {
-      "id": 21,
+      "id": 23,
       "type": "stat",
       "title": "Алерты  ·  США",
       "gridPos": {
         "x": 20,
-        "y": 25,
+        "y": 33,
         "w": 4,
         "h": 3
       },
@@ -1856,12 +2078,12 @@
       ]
     },
     {
-      "id": 22,
+      "id": 24,
       "type": "timeseries",
       "title": "Между регионами",
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 36,
         "w": 12,
         "h": 8
       },
@@ -1974,12 +2196,12 @@
       }
     },
     {
-      "id": 23,
+      "id": 25,
       "type": "timeseries",
       "title": "Локальный буфер  /  пакеты",
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 36,
         "w": 12,
         "h": 8
       },
@@ -2120,12 +2342,12 @@
       }
     },
     {
-      "id": 24,
+      "id": 26,
       "type": "timeseries",
       "title": "Доставка уведомлений  /  очередь",
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 44,
         "w": 12,
         "h": 8
       },
@@ -2266,12 +2488,12 @@
       }
     },
     {
-      "id": 25,
+      "id": 27,
       "type": "timeseries",
       "title": "Алерты по регионам",
       "gridPos": {
         "x": 12,
-        "y": 36,
+        "y": 44,
         "w": 12,
         "h": 8
       },
@@ -2412,12 +2634,12 @@
       }
     },
     {
-      "id": 26,
+      "id": 28,
       "type": "row",
       "title": "03    /    Веб-приложение и ESP32",
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 52,
         "w": 24,
         "h": 1
       },
@@ -2425,12 +2647,12 @@
       "panels": []
     },
     {
-      "id": 27,
+      "id": 29,
       "type": "stat",
       "title": "Процесс Go",
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 53,
         "w": 4,
         "h": 3
       },
@@ -2496,12 +2718,12 @@
       ]
     },
     {
-      "id": 28,
+      "id": 30,
       "type": "stat",
       "title": "Горутины",
       "gridPos": {
         "x": 4,
-        "y": 45,
+        "y": 53,
         "w": 4,
         "h": 3
       },
@@ -2567,12 +2789,12 @@
       ]
     },
     {
-      "id": 29,
+      "id": 31,
       "type": "stat",
       "title": "Память Go",
       "gridPos": {
         "x": 8,
-        "y": 45,
+        "y": 53,
         "w": 4,
         "h": 3
       },
@@ -2638,12 +2860,12 @@
       ]
     },
     {
-      "id": 30,
+      "id": 32,
       "type": "stat",
       "title": "Сеансы ESP32",
       "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 53,
         "w": 4,
         "h": 3
       },
@@ -2709,12 +2931,12 @@
       ]
     },
     {
-      "id": 31,
+      "id": 33,
       "type": "stat",
       "title": "Ошибки ESP32",
       "gridPos": {
         "x": 16,
-        "y": 45,
+        "y": 53,
         "w": 4,
         "h": 3
       },
@@ -2780,12 +3002,12 @@
       ]
     },
     {
-      "id": 32,
+      "id": 34,
       "type": "stat",
       "title": "Ожидают выдачи",
       "gridPos": {
         "x": 20,
-        "y": 45,
+        "y": 53,
         "w": 4,
         "h": 3
       },
@@ -2851,12 +3073,12 @@
       ]
     },
     {
-      "id": 33,
+      "id": 35,
       "type": "timeseries",
       "title": "API панели  /  запросов в минуту",
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 56,
         "w": 12,
         "h": 8
       },
@@ -3025,12 +3247,12 @@
       }
     },
     {
-      "id": 34,
+      "id": 36,
       "type": "timeseries",
       "title": "Среднее время обработки API",
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 56,
         "w": 12,
         "h": 8
       },
@@ -3143,12 +3365,12 @@
       }
     },
     {
-      "id": 35,
+      "id": 37,
       "type": "timeseries",
       "title": "Поток WebSocket",
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 64,
         "w": 12,
         "h": 8
       },
@@ -3261,12 +3483,12 @@
       }
     },
     {
-      "id": 36,
+      "id": 38,
       "type": "timeseries",
       "title": "Переподключения и ошибки за 5 минут",
       "gridPos": {
         "x": 12,
-        "y": 56,
+        "y": 64,
         "w": 12,
         "h": 8
       },
@@ -3463,12 +3685,12 @@
       }
     },
     {
-      "id": 37,
+      "id": 39,
       "type": "row",
       "title": "04    /    PostgreSQL",
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 72,
         "w": 24,
         "h": 1
       },
@@ -3476,12 +3698,12 @@
       "panels": []
     },
     {
-      "id": 38,
+      "id": 40,
       "type": "stat",
       "title": "Объём базы",
       "gridPos": {
         "x": 0,
-        "y": 65,
+        "y": 73,
         "w": 6,
         "h": 3
       },
@@ -3547,12 +3769,12 @@
       ]
     },
     {
-      "id": 39,
+      "id": 41,
       "type": "stat",
       "title": "Замеры и индексы",
       "gridPos": {
         "x": 6,
-        "y": 65,
+        "y": 73,
         "w": 6,
         "h": 3
       },
@@ -3618,12 +3840,12 @@
       ]
     },
     {
-      "id": 40,
+      "id": 42,
       "type": "stat",
       "title": "Соединения",
       "gridPos": {
         "x": 12,
-        "y": 65,
+        "y": 73,
         "w": 6,
         "h": 3
       },
@@ -3689,12 +3911,12 @@
       ]
     },
     {
-      "id": 41,
+      "id": 43,
       "type": "stat",
       "title": "Взаимоблокировки",
       "gridPos": {
         "x": 18,
-        "y": 65,
+        "y": 73,
         "w": 6,
         "h": 3
       },
@@ -3760,12 +3982,12 @@
       ]
     },
     {
-      "id": 42,
+      "id": 44,
       "type": "timeseries",
       "title": "Чтение телеметрии",
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 76,
         "w": 12,
         "h": 8
       },
@@ -3906,12 +4128,12 @@
       }
     },
     {
-      "id": 43,
+      "id": 45,
       "type": "timeseries",
       "title": "Транзакции в секунду",
       "gridPos": {
         "x": 12,
-        "y": 68,
+        "y": 76,
         "w": 12,
         "h": 8
       },
@@ -4052,12 +4274,12 @@
       }
     },
     {
-      "id": 44,
+      "id": 46,
       "type": "timeseries",
       "title": "Кеш чтения PostgreSQL",
       "gridPos": {
         "x": 0,
-        "y": 76,
+        "y": 84,
         "w": 12,
         "h": 8
       },
@@ -4171,12 +4393,12 @@
       }
     },
     {
-      "id": 45,
+      "id": 47,
       "type": "timeseries",
       "title": "Данные на диске",
       "gridPos": {
         "x": 12,
-        "y": 76,
+        "y": 84,
         "w": 12,
         "h": 8
       },
@@ -4317,12 +4539,12 @@
       }
     },
     {
-      "id": 46,
+      "id": 48,
       "type": "row",
       "title": "05    /    Серверы    ·    Россия и США",
       "gridPos": {
         "x": 0,
-        "y": 84,
+        "y": 92,
         "w": 24,
         "h": 1
       },
@@ -4330,12 +4552,12 @@
       "panels": []
     },
     {
-      "id": 47,
+      "id": 49,
       "type": "stat",
       "title": "CPU  ·  Россия",
       "gridPos": {
         "x": 0,
-        "y": 85,
+        "y": 93,
         "w": 4,
         "h": 3
       },
@@ -4409,12 +4631,12 @@
       ]
     },
     {
-      "id": 48,
+      "id": 50,
       "type": "stat",
       "title": "RAM  ·  Россия",
       "gridPos": {
         "x": 4,
-        "y": 85,
+        "y": 93,
         "w": 4,
         "h": 3
       },
@@ -4488,12 +4710,12 @@
       ]
     },
     {
-      "id": 49,
+      "id": 51,
       "type": "stat",
       "title": "Диск  ·  Россия",
       "gridPos": {
         "x": 8,
-        "y": 85,
+        "y": 93,
         "w": 4,
         "h": 3
       },
@@ -4567,12 +4789,12 @@
       ]
     },
     {
-      "id": 50,
+      "id": 52,
       "type": "stat",
       "title": "CPU  ·  США",
       "gridPos": {
         "x": 12,
-        "y": 85,
+        "y": 93,
         "w": 4,
         "h": 3
       },
@@ -4646,12 +4868,12 @@
       ]
     },
     {
-      "id": 51,
+      "id": 53,
       "type": "stat",
       "title": "RAM  ·  США",
       "gridPos": {
         "x": 16,
-        "y": 85,
+        "y": 93,
         "w": 4,
         "h": 3
       },
@@ -4725,12 +4947,12 @@
       ]
     },
     {
-      "id": 52,
+      "id": 54,
       "type": "stat",
       "title": "Диск  ·  США",
       "gridPos": {
         "x": 20,
-        "y": 85,
+        "y": 93,
         "w": 4,
         "h": 3
       },
@@ -4804,12 +5026,12 @@
       ]
     },
     {
-      "id": 53,
+      "id": 55,
       "type": "timeseries",
       "title": "Процессор",
       "gridPos": {
         "x": 0,
-        "y": 88,
+        "y": 96,
         "w": 12,
         "h": 8
       },
@@ -4950,12 +5172,12 @@
       }
     },
     {
-      "id": 54,
+      "id": 56,
       "type": "timeseries",
       "title": "Память",
       "gridPos": {
         "x": 12,
-        "y": 88,
+        "y": 96,
         "w": 12,
         "h": 8
       },
@@ -5096,12 +5318,12 @@
       }
     },
     {
-      "id": 55,
+      "id": 57,
       "type": "timeseries",
       "title": "Свободное место",
       "gridPos": {
         "x": 0,
-        "y": 96,
+        "y": 104,
         "w": 12,
         "h": 8
       },
@@ -5242,12 +5464,12 @@
       }
     },
     {
-      "id": 56,
+      "id": 58,
       "type": "timeseries",
       "title": "Нагрузка за минуту",
       "gridPos": {
         "x": 12,
-        "y": 96,
+        "y": 104,
         "w": 12,
         "h": 8
       },
@@ -5388,12 +5610,12 @@
       }
     },
     {
-      "id": 57,
+      "id": 59,
       "type": "timeseries",
       "title": "Ожидание диска",
       "gridPos": {
         "x": 0,
-        "y": 104,
+        "y": 112,
         "w": 12,
         "h": 8
       },
@@ -5534,12 +5756,12 @@
       }
     },
     {
-      "id": 58,
+      "id": 60,
       "type": "timeseries",
       "title": "Ожидание гипервизора",
       "gridPos": {
         "x": 12,
-        "y": 104,
+        "y": 112,
         "w": 12,
         "h": 8
       },
@@ -5680,12 +5902,12 @@
       }
     },
     {
-      "id": 59,
+      "id": 61,
       "type": "timeseries",
       "title": "Внешняя сеть  /  весь узел",
       "gridPos": {
         "x": 0,
-        "y": 112,
+        "y": 120,
         "w": 12,
         "h": 8
       },
@@ -5782,12 +6004,12 @@
       }
     },
     {
-      "id": 60,
+      "id": 62,
       "type": "timeseries",
       "title": "Туннель  /  весь узел",
       "gridPos": {
         "x": 12,
-        "y": 112,
+        "y": 120,
         "w": 12,
         "h": 8
       },

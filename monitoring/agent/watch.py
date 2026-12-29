@@ -13,7 +13,15 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from checks import Alarms, Delivery, opener, send, telegram
+from checks import (
+    Alarms,
+    Delivery,
+    PublicChecks,
+    check_certificate,
+    opener,
+    send,
+    telegram,
+)
 from measure import Batch, Device, Host
 
 ZONE = os.environ["REGION"]
@@ -118,12 +126,12 @@ class ReceiverServer(HTTPServer):
 TLS = ssl.create_default_context()
 
 
-def probe(host, path, code, contains):
+def probe(host, path, code, contains, timeout=5):
     """Verify HTTPS with a shared trust store. Keep a fresh TCP/TLS session for each probe."""
     start = time.monotonic()
     endpoint = ("127.0.0.1", 10446) if ZONE == "ru" else (host, 443)
     with (
-        socket.create_connection(endpoint, 5) as conn,
+        socket.create_connection(endpoint, timeout) as conn,
         TLS.wrap_socket(conn, server_hostname=host) as tls,
     ):
         connected = time.monotonic()
@@ -144,6 +152,17 @@ def probe(host, path, code, contains):
                 (connected - start) * 1000,
                 (first - start) * 1000,
             )
+
+
+def measure_endpoint(*args):
+    # Preserve real first-attempt loss and latency. Retry only missing responses,
+    # never reinterpret an HTTP rejection or invalid body as a network problem.
+    for attempt in range(2 if ZONE == "us" else 1):
+        try:
+            return (attempt == 0, probe(*args, timeout=3 if attempt else 5))
+        except (OSError, http.client.HTTPException, ValueError, KeyError):
+            pass
+    return False, None
 
 
 def cert(host):
@@ -192,12 +211,11 @@ def main():
         "mcp": (WEB, "/mcp", 401, b""),
         "grafana": (DASH, "/api/health", 200, b'"ok"'),
     }
-    labels = {
-        "site": "Веб-панель",
-        "api": "Проверка доступа к API",
-        "mcp": "Проверка доступа к MCP",
-        "grafana": "Grafana",
-    }
+    public = PublicChecks(checks)
+    certificates = (
+        {"site": WEB, "grafana": DASH, "wss": "tg.appxpy.com"} if ZONE == "us" else {}
+    )
+    next_cert = {k: 0 for k in certificates}
     tick = 0
     while True:
         last_tick = time.monotonic()
@@ -205,18 +223,20 @@ def main():
         put = batch.put
         put("collector_timestamp_seconds", int(time.time()))
         put("collector_uptime_seconds", time.monotonic() - STARTED)
-        futures = {k: pool.submit(probe, *args) for k, args in targets.items()}
+        futures = {
+            k: pool.submit(measure_endpoint, *args) for k, args in targets.items()
+        }
         if ZONE == "ru":
             api = pool.submit(fetch, LOCAL, None, os.environ["READ_TOKEN"])
         else:
             api = pool.submit(fetch, VM + "/api/v1/query?query=1")
         if tick % 12 == 0:
             tg = pool.submit(telegram, "getMe", {})
-        if tick % 30 == 0 and ZONE == "us":
-            certs = {
-                k: pool.submit(cert, v)
-                for k, v in [("site", WEB), ("grafana", DASH), ("wss", "tg.appxpy.com")]
-            }
+        certs = {
+            k: pool.submit(cert, v)
+            for k, v in certificates.items()
+            if tick >= next_cert[k]
+        }
         host.collect(put, alarm)
         try:
             result = json.loads(api.result())
@@ -244,9 +264,17 @@ def main():
             if ZONE == "ru"
             else "Хранилище метрик недоступно",
         )
+        results = {}
+        lost = 0
         for k, future in futures.items():
-            try:
-                up, status, total, tls, first = future.result()
+            first_ok, reply = future.result()
+            lost += int(not first_ok)
+            results[k] = reply[:2] if reply is not None else None
+            up = reply is not None and reply[0]
+            put("probe_up", first_ok and up, target=k)
+            put("probe_confirmed_up", up, target=k)
+            if first_ok:
+                _, status, total, tls, first = reply
                 for name, val in [
                     ("status", status),
                     ("ms", total),
@@ -254,43 +282,12 @@ def main():
                     ("ttfb_ms", first),
                 ]:
                     put("probe_" + name, val, target=k)
-            except (
-                OSError,
-                http.client.HTTPException,
-                ValueError,
-                KeyError,
-            ):
-                up = False
-            put("probe_up", up, target=k)
-            # US owns external notifications. RU checks the local frontend independently.
-            if ZONE == "us" or k == "site":
-                alarm(
-                    k,
-                    not up,
-                    50,
-                    labels[k] + " недоступна или вернула неожиданный ответ",
-                )
-        if tick % 30 == 0 and ZONE == "us":
-            for k, f in certs.items():
-                try:
-                    days = f.result()
-                except (
-                    OSError,
-                    http.client.HTTPException,
-                    ValueError,
-                    KeyError,
-                ):
-                    days = -1
-                put("tls_days", days, target=k)
-                alarm(
-                    "cert-" + k,
-                    days < 14,
-                    300,
-                    "Проверь TLS-сертификат " + k,
-                    "Не удалось проверить TLS"
-                    if days < 0
-                    else f"До истечения {int(days)} дн.",
-                )
+            if ZONE == "ru" and k == "site":
+                alarm(k, not up, 50, "Локальная проверка веб-панели", clear=40)
+        if ZONE == "us":
+            public.observe(batch.now / 1000, results, lost, put)
+        for k, f in certs.items():
+            next_cert[k] = tick + check_certificate(k, f, put, alarm)
         if tick % 12 == 0:
             tg_ok = tg.result()
         put("telegram_up", tg_ok)
@@ -304,7 +301,13 @@ def main():
                 "Перестали поступать метрики из России",
                 f"Нет пакетов {int(age)} с",
             )
-        alarm("peer-tg", not peer_tg, 130, "Вторая точка не может связаться с Telegram")
+        alarm(
+            "peer-tg",
+            not peer_tg,
+            600,
+            "Вторая точка не может связаться с Telegram",
+            clear=130,
+        )
         put(
             "notifications_pending",
             db.execute("SELECT count(*) FROM outbox").fetchone()[0],
